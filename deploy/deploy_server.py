@@ -326,6 +326,10 @@ def api_links_post():
 MATERIAL_DIR = os.path.join(EMON_DIR, '素材')
 MATERIAL_FOLDERS = ['群发', '朋友圈', '私信', '小课包', '小课包朋友圈']
 
+# 小课包主题循环
+XKB_THEMES = ['蘑菇', '火星', '月球', '钟表', '建筑里的神兽', '有毒生物', '伪装大师',
+              '非洲动物', '故宫', '敦煌', '钱币', '四大发明', '极地动物', '长江黄河']
+
 
 @app.route('/api/materials', methods=['GET'])
 def api_materials_get():
@@ -339,6 +343,53 @@ def api_materials_get():
         else:
             result[folder] = []
     return jsonify(result)
+
+
+@app.route('/api/materials/upload', methods=['POST'])
+def api_materials_upload():
+    folder = request.form.get('folder', '')
+    if folder not in MATERIAL_FOLDERS:
+        return jsonify({'ok': False, 'error': f'无效目录: {folder}'}), 400
+    path = os.path.join(MATERIAL_DIR, folder)
+    os.makedirs(path, exist_ok=True)
+    uploaded = []
+    for f in request.files.getlist('files'):
+        if f.filename:
+            save_path = os.path.join(path, f.filename)
+            f.save(save_path)
+            uploaded.append(f.filename)
+    return jsonify({'ok': True, 'uploaded': uploaded})
+
+
+@app.route('/api/materials/delete', methods=['POST'])
+def api_materials_delete():
+    data = request.get_json()
+    folder = data.get('folder', '')
+    filename = data.get('filename', '')
+    if folder not in MATERIAL_FOLDERS:
+        return jsonify({'ok': False, 'error': '无效目录'}), 400
+    filepath = os.path.join(MATERIAL_DIR, folder, filename)
+    if os.path.exists(filepath):
+        os.remove(filepath)
+        return jsonify({'ok': True})
+    return jsonify({'ok': False, 'error': '文件不存在'}), 404
+
+
+@app.route('/api/xkb-cycle', methods=['GET'])
+def api_xkb_cycle():
+    """获取小课包主题循环状态"""
+    progress_file = os.path.join(PRIVATE_PUSH_DIR, 'data', '推送进度.json')
+    try:
+        with open(progress_file, 'r') as f:
+            progress = json.load(f)
+        pos = progress.get('小课包位置', 0)
+        return jsonify({
+            'themes': XKB_THEMES,
+            'current_index': pos,
+            'current_theme': XKB_THEMES[pos % len(XKB_THEMES)],
+        })
+    except Exception as e:
+        return jsonify({'themes': XKB_THEMES, 'current_index': 0, 'current_theme': XKB_THEMES[0], 'error': str(e)})
 
 
 # ========== 模板格式调整 ==========
