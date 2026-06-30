@@ -1,0 +1,14 @@
+{
+  "name": "private-push-deploy",
+  "version": "1.0.0",
+  "description": "私域推送一键部署面板",
+  "scripts": {
+    "start": "PORT=${PORT:-8000} cd deploy && python3 deploy_server.py",
+    "dev": "cd deploy && PORT=$PORT python3 deploy_server.py --port $PORT",
+    "build": "pip install -r requirements.txt && cd emon && npm install --production"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "xlsx": "^0.18.5"
+  }
+}

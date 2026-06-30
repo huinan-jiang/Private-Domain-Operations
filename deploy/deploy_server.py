@@ -333,10 +333,11 @@ def handle_schedule_confirm(data):
 
 
 if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 5006))
     print("=" * 40)
     print("  私域推送一键部署 v2")
-    print("  http://localhost:5006")
+    print(f"  http://localhost:{port}")
     print("=" * 40)
     # 启动时恢复定时任务
     schedule_next_run()
-    socketio.run(app, host='0.0.0.0', port=5006, debug=False, allow_unsafe_werkzeug=True)
+    socketio.run(app, host='0.0.0.0', port=port, debug=False, allow_unsafe_werkzeug=True)
