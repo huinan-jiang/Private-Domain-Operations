@@ -209,12 +209,41 @@
             white-space: pre-wrap;
             word-break: break-all;
             margin-bottom: 8px;
+            border: 1px solid #eee;
+            outline: none;
+            min-height: 60px;
+            cursor: text;
+            transition: border-color 0.2s;
+        }
+        .steps-panel .template-block:focus {
+            border-color: #333;
+            background: #fff;
         }
         .steps-panel .template-label {
             font-size: 11px;
             color: #999;
             margin-bottom: 4px;
             font-weight: 500;
+        }
+        .steps-panel .template-block .var {
+            background: #e8f4fd;
+            color: #0369a1;
+            border-radius: 3px;
+            padding: 0 3px;
+            font-weight: 500;
+        }
+        .steps-panel .template-legend {
+            font-size: 10px;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+        .steps-panel .template-legend .var {
+            background: #e8f4fd;
+            color: #0369a1;
+            border-radius: 3px;
+            padding: 0 3px;
+            font-weight: 500;
+            font-size: 10px;
         }
 
         /* 格式调整输入 */
@@ -474,11 +503,14 @@
             </div>
         </div>
 
-        <!-- 格式调整 -->
-        <div class="format-box" id="formatBox">
-            <label>文案格式调整</label>
-            <textarea id="formatPrompt" placeholder="例：标题不要emoji、卖点行前缀改为数字序号、去掉装饰框、标题用【】括起来"></textarea>
-            <div class="hint">留空则保持默认格式。AI 会根据你的要求重新排版，但保留链接和核心内容不变。</div>
+        <!-- 格式调整对话框 -->
+        <div class="format-box show" id="formatBox">
+            <label>AI 格式调整</label>
+            <div style="display:flex;gap:8px">
+                <textarea id="formatPrompt" placeholder="输入调整要求，如：标题不要emoji、卖点行用数字序号、去掉装饰框..." style="flex:1"></textarea>
+                <button onclick="applyFormatPrompt()" style="padding:8px 14px;border:none;border-radius:6px;background:#333;color:#fff;font-size:12px;cursor:pointer;white-space:nowrap;align-self:flex-end">应用到模板</button>
+            </div>
+            <div class="hint">输入排版要求后点"应用到模板"，AI 会调整上方的文案模板。执行时也会作为 --format-prompt 传给生成脚本。</div>
         </div>
 
         <!-- 链接管理 -->
@@ -622,9 +654,9 @@
                     '发送企微通知',
                 ],
                 templates: [
-                    { label: '群发文案 (G列)', text: '🍄蘑菇百科来啦\n🔬今日科普：xxx知识点\n\n👆点击卡片，0元领取7天会员\n（配小程序卡片素材）' },
-                    { label: '朋友圈文案 (H列)', text: '🍄【主题】百科科普课堂\n今日知识点：xxx\n\n想让孩子边玩边学？\n👆 0元领取7天会员体验' },
-                    { label: '私信文案 (F列，仅周六)', text: '🍄亲爱的家长您好～\n百科小课包【主题】已更新！\n\n本周精选知识点：xxx\n👆点击卡片免费领取' },
+                    { label: '群发/社群文案 (G列)', text: '🍄 0.1元小课包上新｜{AI生成标题}\n{小课包群发链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包群发链接2}' },
+                    { label: '朋友圈文案 (H列)', text: '🍄 0.1元小课包上新｜{AI生成标题}\n{小课包朋友圈链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包朋友圈链接2}' },
+                    { label: '私信文案 (F列，仅周六)', text: '🍄 0.1元小课包上新｜{AI生成标题}\n{小课包私信链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包私信链接2}' },
                 ]
             },
             '会员': {
@@ -638,9 +670,9 @@
                     '发送企微通知',
                 ],
                 templates: [
-                    { label: '群发文案 (D列)', text: '📚【类别】百科科普课堂\n今日知识点：xxx\n\n🎁 限时特惠 59元/年\n👆 点击卡片立即续费\n（配59元小程序卡片）' },
-                    { label: '朋友圈文案 (E列)', text: '📚【类别】百科科普课堂\n今日知识点：xxx\n\n📖 每天5分钟，轻松涨知识\n🎁 59元/年 限时续费中' },
-                    { label: '私信文案 (C列，仅周二)', text: '📚亲爱的会员您好～\n本周百科精选已更新！\n\n知识点：xxx\n🎁 续费特惠 59元/年\n👆 点击卡片立即续费' },
+                    { label: '群发/社群文案 (D列)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员群发链接}\n🌟{引导语}' },
+                    { label: '朋友圈文案 (E列)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员朋友圈链接}\n🌟{引导语}' },
+                    { label: '私信文案 (C列，仅周二)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员私信链接}\n🌟{引导语}' },
                 ]
             },
             '会员_dacu': {
@@ -654,8 +686,9 @@
                     '发送企微通知',
                 ],
                 templates: [
-                    { label: '群发/朋友圈文案 (大促模板)', text: '📚【类别】百科科普课堂\n开头语+知识点\n\nX月周年大促\n👉 3年卡：直省1200，1999 🉐 儿童行李箱&AI词典笔\n{链接}\n🌟陪孩子探秘科学世界' },
-                    { label: '私信文案 (仅周二)', text: '📚【类别】百科科普课堂\n开头语+知识点\n\nX月周年大促\n👉 2年卡：直省500，1699 🉐 儿童行李箱\n{私信链接}\n🌟给孩子最好的成长礼物' },
+                    { label: '群发/朋友圈文案 (大促模板)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{链接}\n🌟{引导语}' },
+                    { label: '卡型轮转规则', text: '3年卡：直省1200，1999 🉐 儿童行李箱&AI词典笔\n2年卡：直省500，1699 🉐 儿童行李箱\n1年卡：直省300，899 🉐 AI智能语音词典笔\n（按天数轮转，每天用不同卡型）' },
+                    { label: '私信文案 (仅周二)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{会员私信链接}\n🌟{引导语}' },
                 ]
             },
         };
@@ -696,11 +729,13 @@
             steps.forEach(s => html += `<li>${s}</li>`);
             html += '</ol>';
 
-            // 文案模板
-            html += '<div class="template-section"><h5>文案模板参考</h5>';
-            data.templates.forEach(t => {
+            // 文案模板（可编辑，变量高亮）
+            html += '<div class="template-section"><h5>文案模板 <span class="sub">（可直接编辑）</span></h5>';
+            html += '<div class="template-legend"><span class="var">{变量}</span> = 执行时动态替换，不可删除；其余文字可自由修改</div>';
+            data.templates.forEach((t, i) => {
                 html += `<div class="template-label">${t.label}</div>`;
-                html += `<div class="template-block">${t.text}</div>`;
+                const highlighted = t.text.replace(/\{([^}]+)\}/g, '<span class="var">{$1}</span>');
+                html += `<div class="template-block" contenteditable="true" data-mode="${key}" data-idx="${i}">${highlighted}</div>`;
             });
             html += '</div>';
 
@@ -872,18 +907,45 @@
         // 页面加载时获取定时状态
         loadSchedule();
 
-        // ========== 格式调整框：选了"生成文案"时才显示 ==========
-        function updateFormatBox() {
-            const generate = document.querySelector('.chip[data-val="generate"]').classList.contains('active');
-            document.getElementById('formatBox').classList.toggle('show', generate);
+        // ========== AI 格式调整 ==========
+        async function applyFormatPrompt() {
+            const prompt = document.getElementById('formatPrompt').value.trim();
+            if (!prompt) { alert('请输入调整要求'); return; }
+
+            // 收集当前所有模板内容
+            const blocks = document.querySelectorAll('.template-block[contenteditable]');
+            if (blocks.length === 0) { alert('没有可调整的模板'); return; }
+
+            const templates = [];
+            blocks.forEach(b => templates.push(b.innerText));
+
+            // 调后端 AI 接口
+            const btn = document.querySelector('#formatBox button');
+            btn.disabled = true;
+            btn.textContent = '调整中...';
+
+            try {
+                const res = await fetch('/api/format-template', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ prompt, templates })
+                });
+                const data = await res.json();
+                if (data.ok && data.results) {
+                    // 更新模板内容
+                    blocks.forEach((b, i) => {
+                        if (data.results[i]) b.innerText = data.results[i];
+                    });
+                } else {
+                    alert(data.error || '调整失败');
+                }
+            } catch (e) {
+                alert('请求失败: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '应用到模板';
+            }
         }
-        // 劫持 toggleChip 让它同时更新 format box
-        const _origToggle = toggleChip;
-        toggleChip = function(el) {
-            _origToggle(el);
-            updateFormatBox();
-        };
-        updateFormatBox();
 
         // ========== 链接管理 ==========
         let linksData = null;

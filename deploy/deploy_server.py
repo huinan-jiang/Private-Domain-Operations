@@ -322,6 +322,35 @@ def api_links_post():
         return jsonify({'ok': False, 'error': str(e)}), 500
 
 
+# ========== 模板格式调整 ==========
+@app.route('/api/format-template', methods=['POST'])
+def api_format_template():
+    data = request.get_json()
+    prompt = data.get('prompt', '').strip()
+    templates = data.get('templates', [])
+    if not prompt or not templates:
+        return jsonify({'ok': False, 'error': '参数不完整'}), 400
+
+    try:
+        from zhipuai import ZhipuAI
+        client = ZhipuAI(api_key="d8c5ab6aadbe46c78d74ac8849fee2e4.tKEySxr3Kq9YLsgi")
+        results = []
+        for tmpl in templates:
+            resp = client.chat.completions.create(
+                model="glm-4-flash",
+                messages=[
+                    {"role": "system", "content": "你是文案排版专家。用户会给你一段推送文案模板，其中用{花括号}包裹的是变量占位符，不要修改变量名。只调整非变量部分的格式和文字。直接输出调整后的模板，不要解释。"},
+                    {"role": "user", "content": f"请根据以下要求调整这段文案模板的格式：\n\n调整要求：{prompt}\n\n原始模板：\n{tmpl}\n\n调整后的模板："}
+                ],
+                temperature=0.3,
+            )
+            result = resp.choices[0].message.content.strip()
+            results.append(result)
+        return jsonify({'ok': True, 'results': results})
+    except Exception as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
+
+
 # ========== WebSocket ==========
 @socketio.on('connect')
 def handle_connect():
