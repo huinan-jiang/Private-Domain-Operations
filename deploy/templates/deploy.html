@@ -217,6 +217,110 @@
             font-weight: 500;
         }
 
+        /* 格式调整输入 */
+        .format-box {
+            margin-bottom: 20px;
+            display: none;
+        }
+        .format-box.show { display: block; }
+        .format-box textarea {
+            width: 100%;
+            height: 60px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 12px;
+            resize: vertical;
+            outline: none;
+            font-family: inherit;
+        }
+        .format-box textarea:focus { border-color: #333; }
+        .format-box .hint {
+            font-size: 11px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .format-box label {
+            font-size: 12px;
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        /* 链接管理 */
+        .links-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1.5px solid #e5e5e5;
+        }
+        .links-bar .info { font-size: 13px; color: #666; }
+        .links-bar button {
+            padding: 5px 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            color: #666;
+        }
+        .links-bar button:hover { border-color: #999; }
+        .links-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-bottom: 14px;
+        }
+        .links-table th {
+            text-align: left;
+            padding: 6px 8px;
+            border-bottom: 1.5px solid #ddd;
+            font-weight: 600;
+            color: #555;
+            font-size: 11px;
+        }
+        .links-table td {
+            padding: 5px 8px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #444;
+        }
+        .links-table input {
+            width: 100%;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            padding: 4px 6px;
+            font-size: 11px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            outline: none;
+        }
+        .links-table input:focus { border-color: #333; }
+        .links-modal-tabs {
+            display: flex;
+            gap: 0;
+            margin-bottom: 14px;
+            border-bottom: 1.5px solid #eee;
+        }
+        .links-modal-tabs button {
+            padding: 8px 16px;
+            border: none;
+            background: none;
+            font-size: 13px;
+            color: #999;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1.5px;
+        }
+        .links-modal-tabs button.active {
+            color: #333;
+            border-bottom-color: #333;
+            font-weight: 500;
+        }
+
         /* 按钮 */
         .btn {
             display: block;
@@ -370,6 +474,19 @@
             </div>
         </div>
 
+        <!-- 格式调整 -->
+        <div class="format-box" id="formatBox">
+            <label>文案格式调整</label>
+            <textarea id="formatPrompt" placeholder="例：标题不要emoji、卖点行前缀改为数字序号、去掉装饰框、标题用【】括起来"></textarea>
+            <div class="hint">留空则保持默认格式。AI 会根据你的要求重新排版，但保留链接和核心内容不变。</div>
+        </div>
+
+        <!-- 链接管理 -->
+        <div class="links-bar">
+            <span class="info">推送链接配置</span>
+            <button onclick="openLinksModal()">查看/编辑</button>
+        </div>
+
         <!-- 步骤说明 -->
         <div class="steps-panel show" id="stepsPanel"></div>
 
@@ -430,6 +547,23 @@
                 <button class="cancel" onclick="closeScheduleModal()">取消</button>
                 <button class="cancel" onclick="disableSchedule()" style="color:#dc2626">关闭定时</button>
                 <button class="save" onclick="saveSchedule()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 链接编辑弹窗 -->
+    <div class="modal-overlay" id="linksModal">
+        <div class="modal" style="width:680px">
+            <h3>推送链接配置</h3>
+            <p>编辑后点保存，会更新 data/链接.xlsx</p>
+            <div class="links-modal-tabs">
+                <button class="active" onclick="switchLinksTab('会员')">会员链接</button>
+                <button onclick="switchLinksTab('小课包')">小课包链接</button>
+            </div>
+            <div id="linksContent"></div>
+            <div class="modal-btns">
+                <button class="cancel" onclick="closeLinksModal()">取消</button>
+                <button class="save" onclick="saveLinks()">保存</button>
             </div>
         </div>
     </div>
@@ -580,7 +714,10 @@
             const mode = document.querySelector('.chip[data-group="mode"].active')?.dataset.val || 'all';
             const dacu = document.querySelector('.chip[data-val="dacu"]').classList.contains('active');
             const generate = document.querySelector('.chip[data-val="generate"]').classList.contains('active');
-            return { mode, dacu, generate };
+            const format_prompt = document.getElementById('formatPrompt').value.trim();
+            const opts = { mode, dacu, generate };
+            if (format_prompt) opts.format_prompt = format_prompt;
+            return opts;
         }
 
         // 控制
@@ -734,6 +871,106 @@
 
         // 页面加载时获取定时状态
         loadSchedule();
+
+        // ========== 格式调整框：选了"生成文案"时才显示 ==========
+        function updateFormatBox() {
+            const generate = document.querySelector('.chip[data-val="generate"]').classList.contains('active');
+            document.getElementById('formatBox').classList.toggle('show', generate);
+        }
+        // 劫持 toggleChip 让它同时更新 format box
+        const _origToggle = toggleChip;
+        toggleChip = function(el) {
+            _origToggle(el);
+            updateFormatBox();
+        };
+        updateFormatBox();
+
+        // ========== 链接管理 ==========
+        let linksData = null;
+        let currentLinksTab = '会员';
+
+        function openLinksModal() {
+            document.getElementById('linksModal').classList.add('show');
+            loadLinks();
+        }
+        function closeLinksModal() {
+            document.getElementById('linksModal').classList.remove('show');
+        }
+
+        function switchLinksTab(tab) {
+            currentLinksTab = tab;
+            document.querySelectorAll('.links-modal-tabs button').forEach(b => {
+                b.classList.toggle('active', b.textContent.includes(tab));
+            });
+            renderLinksTable();
+        }
+
+        async function loadLinks() {
+            const res = await fetch('/api/links');
+            linksData = await res.json();
+            renderLinksTable();
+        }
+
+        function renderLinksTable() {
+            const container = document.getElementById('linksContent');
+            if (!linksData) { container.innerHTML = '加载中...'; return; }
+
+            if (currentLinksTab === '会员') {
+                const rows = linksData['会员链接'];
+                let html = '<table class="links-table"><tr><th>模式</th><th>私信</th><th>群发</th><th>朋友圈</th></tr>';
+                rows.forEach((r, i) => {
+                    html += `<tr>
+                        <td>${r['模式']}</td>
+                        <td><input data-sheet="会员链接" data-row="${i}" data-col="私信" value="${r['私信'] || ''}"></td>
+                        <td><input data-sheet="会员链接" data-row="${i}" data-col="群发" value="${r['群发'] || ''}"></td>
+                        <td><input data-sheet="会员链接" data-row="${i}" data-col="朋友圈" value="${r['朋友圈'] || ''}"></td>
+                    </tr>`;
+                });
+                html += '</table>';
+                container.innerHTML = html;
+            } else {
+                const rows = linksData['小课包链接'];
+                let html = '<table class="links-table"><tr><th>主题</th><th>私信链接1</th><th>群发链接1</th><th>朋友圈链接1</th></tr>';
+                rows.forEach((r, i) => {
+                    html += `<tr>
+                        <td style="white-space:nowrap">${r['主题']}</td>
+                        <td><input data-sheet="小课包链接" data-row="${i}" data-col="百科小课包私信链接1" value="${r['百科小课包私信链接1'] || ''}"></td>
+                        <td><input data-sheet="小课包链接" data-row="${i}" data-col="百科小课包群发链接1" value="${r['百科小课包群发链接1'] || ''}"></td>
+                        <td><input data-sheet="小课包链接" data-row="${i}" data-col="百科小课包朋友圈链接1" value="${r['百科小课包朋友圈链接1'] || ''}"></td>
+                    </tr>`;
+                });
+                html += '</table>';
+                container.innerHTML = html;
+            }
+        }
+
+        async function saveLinks() {
+            // 收集修改
+            const inputs = document.querySelectorAll('#linksContent input[data-sheet]');
+            const changes = [];
+            inputs.forEach(inp => {
+                const sheet = inp.dataset.sheet;
+                const row = parseInt(inp.dataset.row);
+                const col = inp.dataset.col;
+                const origRow = linksData[sheet][row];
+                if (origRow[col] !== inp.value) {
+                    changes.push({ sheet, row, col, value: inp.value });
+                }
+            });
+            if (changes.length === 0) { closeLinksModal(); return; }
+
+            const res = await fetch('/api/links', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ changes })
+            });
+            const data = await res.json();
+            if (data.ok) {
+                closeLinksModal();
+            } else {
+                alert(data.error || '保存失败');
+            }
+        }
     </script>
 </body>
 </html>

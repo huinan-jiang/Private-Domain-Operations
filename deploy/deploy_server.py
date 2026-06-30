@@ -281,6 +281,47 @@ def api_schedule_delete():
     return jsonify({'ok': True})
 
 
+# ========== 链接管理 ==========
+LINKS_FILE = os.path.join(PRIVATE_PUSH_DIR, 'data', '链接.xlsx')
+
+
+@app.route('/api/links', methods=['GET'])
+def api_links_get():
+    import pandas as pd
+    try:
+        xl = pd.ExcelFile(LINKS_FILE)
+        result = {}
+        for sheet in xl.sheet_names:
+            df = pd.read_excel(xl, sheet_name=sheet)
+            result[sheet] = df.fillna('').to_dict('records')
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/links', methods=['POST'])
+def api_links_post():
+    import pandas as pd
+    from openpyxl import load_workbook
+    data = request.get_json()
+    changes = data.get('changes', [])
+    if not changes:
+        return jsonify({'ok': True})
+    try:
+        wb = load_workbook(LINKS_FILE)
+        for ch in changes:
+            ws = wb[ch['sheet']]
+            # 找列索引
+            header = [cell.value for cell in ws[1]]
+            col_idx = header.index(ch['col']) + 1
+            row_idx = ch['row'] + 2  # +1 for header, +1 for 1-indexed
+            ws.cell(row=row_idx, column=col_idx, value=ch['value'])
+        wb.save(LINKS_FILE)
+        return jsonify({'ok': True})
+    except Exception as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
+
+
 # ========== WebSocket ==========
 @socketio.on('connect')
 def handle_connect():
