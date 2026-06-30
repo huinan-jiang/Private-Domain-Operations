@@ -300,6 +300,32 @@
             color: #cbd5e1;
         }
 
+        /* 流程表格 */
+        .flow-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin: 10px 0 16px;
+        }
+        .flow-table th {
+            text-align: left;
+            padding: 6px 6px;
+            border-bottom: 1.5px solid #ddd;
+            font-weight: 600;
+            color: #555;
+            font-size: 10px;
+            white-space: nowrap;
+        }
+        .flow-table td {
+            padding: 5px 6px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #444;
+            vertical-align: top;
+        }
+        .flow-table tr:hover td {
+            background: #fafafa;
+        }
+
         /* 格式调整输入 */
         .format-box {
             margin-bottom: 20px;
@@ -695,55 +721,41 @@
             updateStepsPanel();
         }
 
-        // 步骤说明
-        const STEPS_DATA = {
+        // 流程表格数据
+        const FLOW_DATA = {
+            '小课包': [
+                { step: '生成文案', task: '群发', col: 'G列', time: '每天 19:00', material: '素材库小程序卡片（按主题匹配，备注"{主题}-百科社群"）', needUpdate: true },
+                { step: '生成文案', task: '朋友圈', col: 'H列', time: '每天 19:00', material: '素材/小课包朋友圈/{主题}·百科朋友圈.jpg（直接上传，不走素材库）', needUpdate: false },
+                { step: '生成文案', task: '私信', col: 'F列', time: '仅周六 18/19/20:00', material: '素材库小程序卡片（同群发卡片）', needUpdate: true },
+            ],
+            '会员': [
+                { step: '生成文案', task: '群发', col: 'D列', time: '每天 12:00', material: '素材库小程序卡片（备注"百科社群周X"，X=星期）', needUpdate: true },
+                { step: '生成文案', task: '朋友圈', col: 'E列', time: '每天 12:00', material: '素材/朋友圈/{日期}朋友圈.jpg（直接上传）', needUpdate: false },
+                { step: '生成文案', task: '私信', col: 'C列', time: '仅周二 12/13/14:00', material: '素材库小程序卡片（备注"百科私信"）', needUpdate: true },
+            ],
+            '会员_dacu': [
+                { step: '生成文案', task: '群发', col: 'D列', time: '每天 12:00', material: '素材库小程序卡片（备注"大促-社群"）', needUpdate: true },
+                { step: '生成文案', task: '朋友圈', col: 'E列', time: '每天 12:00', material: '素材/朋友圈/{日期}朋友圈.jpg（直接上传）', needUpdate: false },
+                { step: '生成文案', task: '私信', col: 'C列', time: '仅周二 12/13/14:00', material: '素材库小程序卡片（备注"大促-私信"）', needUpdate: true },
+            ],
+        };
+
+        // 模板数据
+        const TEMPLATES = {
             '小课包': {
-                steps: [
-                    '读取石墨文案 <span class="sub">(F/G/H列)</span>',
-                    '验证 Cookie 登录态',
-                    '素材库更新 <span class="sub">(扫描素材目录，有新图则上传)</span>',
-                    '小课包群发 <span class="sub">(每天 19:00，按主题匹配素材卡片)</span>',
-                    '小课包朋友圈 <span class="sub">(每天 19:00，匹配主题排除标签)</span>',
-                    '小课包私信 <span class="sub">(仅周六，体验会员18:00/小课包19:00/纯新用户20:00)</span>',
-                    '发送企微通知',
-                ],
-                templates: [
-                    { label: '群发/社群文案 (G列)', text: '🍄 0.1元小课包上新｜{AI生成标题}\n{小课包群发链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包群发链接2}' },
-                    { label: '朋友圈文案 (H列)', text: '🍄 0.1元小课包上新｜{AI生成标题}\n{小课包朋友圈链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包朋友圈链接2}' },
-                    { label: '私信文案 (F列，仅周六)', text: '🍄 0.1元小课包上新｜{AI生成标题}\n{小课包私信链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包私信链接2}' },
-                ]
+                '群发': '{主题emoji} 0.1元小课包上新｜{AI生成标题}\n{小课包群发链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包群发链接2}',
+                '朋友圈': '{主题emoji} 0.1元小课包上新｜{AI生成标题}\n{小课包朋友圈链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包朋友圈链接2}',
+                '私信': '{主题emoji} 0.1元小课包上新｜{AI生成标题}\n{小课包私信链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包私信链接2}',
             },
             '会员': {
-                steps: [
-                    '读取石墨文案 <span class="sub">(C/D/E列)</span>',
-                    '验证 Cookie 登录态',
-                    '素材库更新 <span class="sub">(会员群发/私信图片)</span>',
-                    '会员群发 <span class="sub">(每天 12:00，59元续费卡片)</span>',
-                    '会员朋友圈 <span class="sub">(每天 12:00)</span>',
-                    '会员私信 <span class="sub">(仅周二，体验会员12:00/纯新用户13:00/小课包14:00)</span>',
-                    '发送企微通知',
-                ],
-                templates: [
-                    { label: '群发/社群文案 (D列)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员群发链接}\n🌟{引导语}' },
-                    { label: '朋友圈文案 (E列)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员朋友圈链接}\n🌟{引导语}' },
-                    { label: '私信文案 (C列，仅周二)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员私信链接}\n🌟{引导语}' },
-                ]
+                '群发': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员群发链接}\n🌟{引导语}',
+                '朋友圈': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员朋友圈链接}\n🌟{引导语}',
+                '私信': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员私信链接}\n🌟{引导语}',
             },
             '会员_dacu': {
-                steps: [
-                    '读取石墨文案 <span class="sub">(C/D/E列)</span>',
-                    '验证 Cookie 登录态',
-                    '素材库更新 <span class="sub">(大促专用素材)</span>',
-                    '会员群发 <span class="sub">(每天 12:00，大促卡片轮转3年/2年/1年卡)</span>',
-                    '会员朋友圈 <span class="sub">(每天 12:00)</span>',
-                    '会员私信 <span class="sub">(仅周二，体验会员12:00/小课包13:00/纯新用户14:00)</span>',
-                    '发送企微通知',
-                ],
-                templates: [
-                    { label: '群发/朋友圈文案 (大促模板)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{链接}\n🌟{引导语}' },
-                    { label: '卡型轮转规则', text: '3年卡：直省1200，1999 🉐 儿童行李箱&AI词典笔\n2年卡：直省500，1699 🉐 儿童行李箱\n1年卡：直省300，899 🉐 AI智能语音词典笔\n（按天数轮转，每天用不同卡型）' },
-                    { label: '私信文案 (仅周二)', text: '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{会员私信链接}\n🌟{引导语}' },
-                ]
+                '群发': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{链接}\n🌟{引导语}',
+                '朋友圈': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{链接}\n🌟{引导语}',
+                '私信': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{会员私信链接}\n🌟{引导语}',
             },
         };
 
@@ -767,60 +779,70 @@
             panel.classList.add('show');
         }
 
-        // 变量说明
+        // 变量说明（含素材来源）
         const VAR_DESC = {
-            'AI生成标题': '由 AI (智谱glm-4-flash) 生成的标题行，包含主题emoji和吸引描述，如"探秘钟表的机械密码"',
-            '小课包群发链接1': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包群发链接1',
-            '小课包群发链接2': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包群发链接2（59元会员链接）',
-            '小课包朋友圈链接1': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包朋友圈链接1',
-            '小课包朋友圈链接2': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包朋友圈链接2',
-            '小课包私信链接1': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包私信链接1',
-            '小课包私信链接2': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包私信链接2',
-            '卖点1': 'AI 生成的课程卖点第1行（10-14字），前缀随机emoji如 ✨🎯🎬📚',
-            '卖点2': 'AI 生成的课程卖点第2行（10-14字），前缀随机emoji',
-            '卖点3': 'AI 生成的课程卖点第3行（10-14字），前缀随机emoji。30%概率会加装饰框',
-            '大类': '会员知识分类，如：天文宇宙、自然生态、人文历史、科技发明 等，按进度轮转',
-            '开头语': '随机选自：你知道吗？/ 你注意过吗？/ 有个秘密，/ 涨知识啦！等',
-            'AI生成知识点': 'AI 生成的2-3句科普知识点，基于大类相关方向展开',
-            '会员群发链接': '链接.xlsx → 会员链接 sheet → 常规行 → 群发列',
-            '会员朋友圈链接': '链接.xlsx → 会员链接 sheet → 常规行 → 朋友圈列',
-            '会员私信链接': '链接.xlsx → 会员链接 sheet → 常规行 → 私信列',
-            '引导语': '随机选自：带孩子探索更多奥秘 / 陪孩子发现世界的精彩 / 让孩子的好奇心自由生长 等',
-            '月份': '当前执行月份数字（如 7）',
-            '卡型': '3年卡/2年卡/1年卡，按天数轮转（dayOfYear % 3）',
-            '价格': '对应卡型价格：直省1200,1999 / 直省500,1699 / 直省300,899',
-            '赠品': '对应卡型赠品：儿童行李箱&AI词典笔 / 儿童行李箱 / AI智能语音词典笔',
-            '链接': '链接.xlsx → 会员链接 sheet → 大促行 → 群发/朋友圈列',
+            'AI生成标题': '来源：AI (智谱glm-4-flash) 生成\n内容：包含主题emoji+吸引描述\n示例："探秘钟表的机械密码"\n素材依据：THEME_MATERIALS 中该主题的真实课程内容',
+            '主题emoji': '来源：代码 THEME_EMOJI 映射表\n示例：蘑菇→🍄 火星→🚀 月球→🌙\n规则：14个主题各有固定emoji',
+            '小课包群发链接1': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包群发链接1"列\n内容：小课包体验购买短链',
+            '小课包群发链接2': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包群发链接2"列\n内容：59元会员购买短链',
+            '小课包朋友圈链接1': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包朋友圈链接1"列',
+            '小课包朋友圈链接2': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包朋友圈链接2"列',
+            '小课包私信链接1': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包私信链接1"列',
+            '小课包私信链接2': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包私信链接2"列',
+            '卖点1': '来源：AI (智谱glm-4-flash) 生成\n规则：10-14字，前缀随机emoji(✨🎯🎬📚🌟)\n素材依据：THEME_MATERIALS 中该主题课程内容\n审核：生成后经 fact_check 校验真实性',
+            '卖点2': '来源：同卖点1，AI生成第2行卖点\n规则：10-14字，与卖点1 emoji不重复',
+            '卖点3': '来源：同卖点1，AI生成第3行卖点\n规则：10-14字。30%概率整体加装饰框(只保留前2行)',
+            '大类': '来源：代码 CATEGORIES 列表轮转\n内容：天文宇宙/自然生态/人文历史/科技发明/地球科学/生物奥秘 等\n规则：按 data/推送进度.json 中"会员位置"顺序轮转',
+            '开头语': '来源：代码 OPENING_TEXTS 随机选取\n候选：你知道吗？/ 你注意过吗？/ 你发现了吗？/ 有个秘密，/ 涨知识啦！',
+            'AI生成知识点': '来源：AI (智谱glm-4-flash) 生成\n内容：2-3句科普知识点\n素材依据：该大类下相关主题方向\n规则：不与历史知识点重复（data/会员知识点历史.json）',
+            '会员群发链接': '来源：data/链接.xlsx → 会员链接 sheet → 常规行 → "群发"列\n当前值：https://yfdurl14.com/Aq8mxT',
+            '会员朋友圈链接': '来源：data/链接.xlsx → 会员链接 sheet → 常规行 → "朋友圈"列\n当前值：https://yfdurl14.com/ApANVv',
+            '会员私信链接': '来源：data/链接.xlsx → 会员链接 sheet → 常规行 → "私信"列\n当前值：https://yfdurl14.com/ApspeE',
+            '引导语': '来源：代码 GUIDE_TEXTS 随机选取\n候选：带孩子探索更多奥秘 / 陪孩子发现世界的精彩 / 让孩子的好奇心自由生长 / 给孩子打开知识的大门',
+            '月份': '来源：执行时当前月份\n示例：7（7月执行时）',
+            '卡型': '来源：代码 DACU_CARD_ROTATION 轮转\n规则：dayOfYear % 3 → 3年卡/2年卡/1年卡',
+            '价格': '来源：对应卡型固定值\n3年卡→直省1200，1999\n2年卡→直省500，1699\n1年卡→直省300，899',
+            '赠品': '来源：对应卡型固定值\n3年卡→儿童行李箱&AI词典笔\n2年卡→儿童行李箱\n1年卡→AI智能语音词典笔',
+            '链接': '来源：data/链接.xlsx → 会员链接 sheet → 大促行 → "群发"或"朋友圈"列',
         };
 
         function renderModeSteps(mode, dacu, generate) {
             let key = mode;
             if (mode === '会员' && dacu) key = '会员_dacu';
-            const data = STEPS_DATA[key];
-            if (!data) return '';
+            const flow = FLOW_DATA[key];
+            const tmpls = TEMPLATES[key];
+            if (!flow) return '';
 
-            let steps = [...data.steps];
-            if (generate) {
-                steps.unshift('生成文案 <span class="sub">(AI生成 + 写入石墨' + (dacu && mode === '会员' ? '，大促模板拼接' : '') + ')</span>');
-            }
-
+            // 流程表格
             let html = `<h4>${mode}${dacu && mode === '会员' ? '（大促模式）' : ''}</h4>`;
-            html += '<ol>';
-            steps.forEach(s => html += `<li>${s}</li>`);
-            html += '</ol>';
+            html += '<table class="flow-table"><tr><th>任务</th><th>石墨列</th><th>发送时间</th><th>素材来源</th><th>需更新素材库</th></tr>';
+            if (generate) {
+                html += `<tr><td colspan="5" style="color:#0369a1;font-weight:500">→ 先执行：AI生成文案 + 写入石墨${dacu && mode === '会员' ? '（大促模板拼接）' : ''}</td></tr>`;
+            }
+            flow.forEach(row => {
+                html += `<tr>
+                    <td><b>${row.task}</b></td>
+                    <td>${row.col}</td>
+                    <td>${row.time}</td>
+                    <td style="font-size:10px">${row.material}</td>
+                    <td>${row.needUpdate ? '<span style="color:#16a34a">是</span>' : '<span style="color:#999">否（直传）</span>'}</td>
+                </tr>`;
+            });
+            html += '</table>';
 
             // 文案模板（群发默认展开，其他折叠）
-            html += '<div class="template-section"><h5>文案模板 <span class="sub">（点击变量查看详情，文字可编辑）</span></h5>';
-            html += '<div class="template-legend"><span class="var">{变量}</span> = 执行时动态替换 · 其余文字可自由修改</div>';
-            data.templates.forEach((t, i) => {
-                const isQunfa = t.label.includes('群发');
-                const highlighted = t.text.replace(/\{([^}]+)\}/g, '<span class="var" data-var="$1" onclick="showVarDetail(event, \'$1\')">{$1}</span>');
-                if (isQunfa) {
-                    html += `<div class="template-label">${t.label}</div>`;
-                    html += `<div class="template-block" contenteditable="true" data-mode="${key}" data-idx="${i}">${highlighted}</div>`;
+            html += '<div class="template-section"><h5>文案模板 <span class="sub">（点击<span class="var">{变量}</span>查看来源）</span></h5>';
+            const channels = ['群发', '朋友圈', '私信'];
+            channels.forEach((ch, i) => {
+                const text = tmpls[ch];
+                if (!text) return;
+                const highlighted = text.replace(/\{([^}]+)\}/g, '<span class="var" data-var="$1" onclick="showVarDetail(event, \'$1\')">{$1}</span>');
+                if (ch === '群发') {
+                    html += `<div class="template-label">${ch}文案</div>`;
+                    html += `<div class="template-block" contenteditable="true" data-mode="${key}" data-ch="${ch}">${highlighted}</div>`;
                 } else {
-                    html += `<div class="template-collapse" onclick="toggleCollapse(this)"><span class="arrow">▶</span><span class="label">${t.label}</span></div>`;
-                    html += `<div class="template-collapse-body"><div class="template-block" contenteditable="true" data-mode="${key}" data-idx="${i}">${highlighted}</div></div>`;
+                    html += `<div class="template-collapse" onclick="toggleCollapse(this)"><span class="arrow">▶</span><span class="label">${ch}文案</span></div>`;
+                    html += `<div class="template-collapse-body"><div class="template-block" contenteditable="true" data-mode="${key}" data-ch="${ch}">${highlighted}</div></div>`;
                 }
             });
             html += '</div>';
@@ -839,22 +861,19 @@
         function showVarDetail(event, varName) {
             event.stopPropagation();
             event.preventDefault();
-            // 移除旧的
             if (varTooltipEl) { varTooltipEl.remove(); varTooltipEl = null; }
 
             const desc = VAR_DESC[varName] || '动态变量，执行时自动填充';
             const tip = document.createElement('div');
             tip.className = 'var-tooltip';
-            tip.innerHTML = `<div class="var-name">{${varName}}</div><div class="var-desc">${desc}</div>`;
+            tip.innerHTML = `<div class="var-name">{${varName}}</div><div class="var-desc">${desc.replace(/\n/g, '<br>')}</div>`;
             document.body.appendChild(tip);
 
-            // 定位
             const rect = event.target.getBoundingClientRect();
             tip.style.left = Math.min(rect.left, window.innerWidth - 300) + 'px';
             tip.style.top = (rect.bottom + 6) + 'px';
             varTooltipEl = tip;
 
-            // 点击其他地方关闭
             setTimeout(() => {
                 document.addEventListener('click', closeVarTooltip, { once: true });
             }, 10);
