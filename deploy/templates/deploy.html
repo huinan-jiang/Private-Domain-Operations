@@ -583,6 +583,15 @@
             </div>
         </div>
 
+        <!-- 链接管理 -->
+        <div class="links-bar">
+            <span class="info">推送链接配置</span>
+            <button onclick="openLinksModal()">查看/编辑</button>
+        </div>
+
+        <!-- 步骤说明 -->
+        <div class="steps-panel show" id="stepsPanel"></div>
+
         <!-- 格式调整对话框 -->
         <div class="format-box show" id="formatBox">
             <label>AI 格式调整</label>
@@ -592,15 +601,6 @@
             </div>
             <div class="hint">输入排版要求后点"应用到模板"，AI 会调整上方的文案模板。执行时也会作为 --format-prompt 传给生成脚本。</div>
         </div>
-
-        <!-- 链接管理 -->
-        <div class="links-bar">
-            <span class="info">推送链接配置</span>
-            <button onclick="openLinksModal()">查看/编辑</button>
-        </div>
-
-        <!-- 步骤说明 -->
-        <div class="steps-panel show" id="stepsPanel"></div>
 
         <!-- 开始 -->
         <button class="btn btn-primary" id="btnStart" onclick="start()">开始配置</button>
