@@ -231,6 +231,11 @@
             border-radius: 3px;
             padding: 0 3px;
             font-weight: 500;
+            cursor: pointer;
+            position: relative;
+        }
+        .steps-panel .template-block .var:hover {
+            background: #bfdbfe;
         }
         .steps-panel .template-legend {
             font-size: 10px;
@@ -244,6 +249,55 @@
             padding: 0 3px;
             font-weight: 500;
             font-size: 10px;
+        }
+        .template-collapse {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            padding: 6px 0;
+            user-select: none;
+        }
+        .template-collapse .arrow {
+            font-size: 10px;
+            color: #999;
+            transition: transform 0.2s;
+        }
+        .template-collapse.open .arrow {
+            transform: rotate(90deg);
+        }
+        .template-collapse .label {
+            font-size: 11px;
+            color: #999;
+            font-weight: 500;
+        }
+        .template-collapse-body {
+            display: none;
+        }
+        .template-collapse-body.open {
+            display: block;
+        }
+        /* 变量详情弹窗 */
+        .var-tooltip {
+            position: fixed;
+            background: #1a1a2e;
+            color: #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 11px;
+            line-height: 1.5;
+            max-width: 280px;
+            z-index: 200;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+        .var-tooltip .var-name {
+            color: #60a5fa;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+        .var-tooltip .var-desc {
+            color: #cbd5e1;
         }
 
         /* 格式调整输入 */
@@ -713,6 +767,32 @@
             panel.classList.add('show');
         }
 
+        // 变量说明
+        const VAR_DESC = {
+            'AI生成标题': '由 AI (智谱glm-4-flash) 生成的标题行，包含主题emoji和吸引描述，如"探秘钟表的机械密码"',
+            '小课包群发链接1': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包群发链接1',
+            '小课包群发链接2': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包群发链接2（59元会员链接）',
+            '小课包朋友圈链接1': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包朋友圈链接1',
+            '小课包朋友圈链接2': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包朋友圈链接2',
+            '小课包私信链接1': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包私信链接1',
+            '小课包私信链接2': '链接.xlsx → 小课包链接 sheet → 当前主题行 → 百科小课包私信链接2',
+            '卖点1': 'AI 生成的课程卖点第1行（10-14字），前缀随机emoji如 ✨🎯🎬📚',
+            '卖点2': 'AI 生成的课程卖点第2行（10-14字），前缀随机emoji',
+            '卖点3': 'AI 生成的课程卖点第3行（10-14字），前缀随机emoji。30%概率会加装饰框',
+            '大类': '会员知识分类，如：天文宇宙、自然生态、人文历史、科技发明 等，按进度轮转',
+            '开头语': '随机选自：你知道吗？/ 你注意过吗？/ 有个秘密，/ 涨知识啦！等',
+            'AI生成知识点': 'AI 生成的2-3句科普知识点，基于大类相关方向展开',
+            '会员群发链接': '链接.xlsx → 会员链接 sheet → 常规行 → 群发列',
+            '会员朋友圈链接': '链接.xlsx → 会员链接 sheet → 常规行 → 朋友圈列',
+            '会员私信链接': '链接.xlsx → 会员链接 sheet → 常规行 → 私信列',
+            '引导语': '随机选自：带孩子探索更多奥秘 / 陪孩子发现世界的精彩 / 让孩子的好奇心自由生长 等',
+            '月份': '当前执行月份数字（如 7）',
+            '卡型': '3年卡/2年卡/1年卡，按天数轮转（dayOfYear % 3）',
+            '价格': '对应卡型价格：直省1200,1999 / 直省500,1699 / 直省300,899',
+            '赠品': '对应卡型赠品：儿童行李箱&AI词典笔 / 儿童行李箱 / AI智能语音词典笔',
+            '链接': '链接.xlsx → 会员链接 sheet → 大促行 → 群发/朋友圈列',
+        };
+
         function renderModeSteps(mode, dacu, generate) {
             let key = mode;
             if (mode === '会员' && dacu) key = '会员_dacu';
@@ -729,17 +809,58 @@
             steps.forEach(s => html += `<li>${s}</li>`);
             html += '</ol>';
 
-            // 文案模板（可编辑，变量高亮）
-            html += '<div class="template-section"><h5>文案模板 <span class="sub">（可直接编辑）</span></h5>';
-            html += '<div class="template-legend"><span class="var">{变量}</span> = 执行时动态替换，不可删除；其余文字可自由修改</div>';
+            // 文案模板（群发默认展开，其他折叠）
+            html += '<div class="template-section"><h5>文案模板 <span class="sub">（点击变量查看详情，文字可编辑）</span></h5>';
+            html += '<div class="template-legend"><span class="var">{变量}</span> = 执行时动态替换 · 其余文字可自由修改</div>';
             data.templates.forEach((t, i) => {
-                html += `<div class="template-label">${t.label}</div>`;
-                const highlighted = t.text.replace(/\{([^}]+)\}/g, '<span class="var">{$1}</span>');
-                html += `<div class="template-block" contenteditable="true" data-mode="${key}" data-idx="${i}">${highlighted}</div>`;
+                const isQunfa = t.label.includes('群发');
+                const highlighted = t.text.replace(/\{([^}]+)\}/g, '<span class="var" data-var="$1" onclick="showVarDetail(event, \'$1\')">{$1}</span>');
+                if (isQunfa) {
+                    html += `<div class="template-label">${t.label}</div>`;
+                    html += `<div class="template-block" contenteditable="true" data-mode="${key}" data-idx="${i}">${highlighted}</div>`;
+                } else {
+                    html += `<div class="template-collapse" onclick="toggleCollapse(this)"><span class="arrow">▶</span><span class="label">${t.label}</span></div>`;
+                    html += `<div class="template-collapse-body"><div class="template-block" contenteditable="true" data-mode="${key}" data-idx="${i}">${highlighted}</div></div>`;
+                }
             });
             html += '</div>';
 
             return html;
+        }
+
+        function toggleCollapse(el) {
+            el.classList.toggle('open');
+            const body = el.nextElementSibling;
+            body.classList.toggle('open');
+        }
+
+        // 变量详情弹窗
+        let varTooltipEl = null;
+        function showVarDetail(event, varName) {
+            event.stopPropagation();
+            event.preventDefault();
+            // 移除旧的
+            if (varTooltipEl) { varTooltipEl.remove(); varTooltipEl = null; }
+
+            const desc = VAR_DESC[varName] || '动态变量，执行时自动填充';
+            const tip = document.createElement('div');
+            tip.className = 'var-tooltip';
+            tip.innerHTML = `<div class="var-name">{${varName}}</div><div class="var-desc">${desc}</div>`;
+            document.body.appendChild(tip);
+
+            // 定位
+            const rect = event.target.getBoundingClientRect();
+            tip.style.left = Math.min(rect.left, window.innerWidth - 300) + 'px';
+            tip.style.top = (rect.bottom + 6) + 'px';
+            varTooltipEl = tip;
+
+            // 点击其他地方关闭
+            setTimeout(() => {
+                document.addEventListener('click', closeVarTooltip, { once: true });
+            }, 10);
+        }
+        function closeVarTooltip() {
+            if (varTooltipEl) { varTooltipEl.remove(); varTooltipEl = null; }
         }
 
         // 初始化步骤面板
