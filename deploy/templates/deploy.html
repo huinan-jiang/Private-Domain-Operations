@@ -357,6 +357,33 @@
             display: block;
         }
 
+        /* 编辑模式 */
+        .edit-mode-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 14px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 0;
+            margin-top: 20px;
+            border: 1.5px solid #e5e5e5;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            user-select: none;
+            transition: background .15s;
+        }
+        .edit-mode-bar:hover { background: #fafafa; }
+        .edit-mode-bar .arrow {
+            font-size: 10px;
+            transition: transform .2s;
+        }
+        .edit-mode-bar .arrow.open { transform: rotate(90deg); }
+        .edit-mode-body {
+            margin-top: 12px;
+        }
+
         /* 链接管理 */
         .links-bar {
             display: flex;
@@ -583,31 +610,37 @@
             </div>
         </div>
 
-        <!-- 链接管理 -->
-        <div class="links-bar">
-            <span class="info">推送链接配置</span>
-            <button onclick="openLinksModal()">查看/编辑</button>
-        </div>
-
-        <!-- 步骤说明 -->
-        <div class="steps-panel show" id="stepsPanel"></div>
-
-        <!-- 格式调整对话框 -->
-        <div class="format-box show" id="formatBox">
-            <label>AI 格式调整</label>
-            <div style="display:flex;gap:8px">
-                <textarea id="formatPrompt" placeholder="输入调整要求，如：标题不要emoji、卖点行用数字序号、去掉装饰框..." style="flex:1"></textarea>
-                <button onclick="applyFormatPrompt()" style="padding:8px 14px;border:none;border-radius:6px;background:#333;color:#fff;font-size:12px;cursor:pointer;white-space:nowrap;align-self:flex-end">应用到模板</button>
-            </div>
-            <div class="hint">输入排版要求后点"应用到模板"，AI 会调整上方的文案模板。执行时也会作为 --format-prompt 传给生成脚本。</div>
-        </div>
-
         <!-- 开始 -->
         <button class="btn btn-primary" id="btnStart" onclick="start()">开始配置</button>
         <button class="btn btn-abort" id="btnAbort" onclick="abort()">中止</button>
 
         <div class="status-bar" id="statusBar"></div>
         <div class="log-panel" id="logPanel"></div>
+
+        <!-- 编辑模式 -->
+        <div class="edit-mode-bar" onclick="toggleEditMode()">
+            <span class="arrow" id="editModeArrow">▶</span> 编辑模式
+        </div>
+        <div class="edit-mode-body" id="editModeBody" style="display:none">
+            <!-- 链接管理 -->
+            <div class="links-bar">
+                <span class="info">推送链接配置</span>
+                <button onclick="openLinksModal()">查看/编辑</button>
+            </div>
+
+            <!-- 步骤说明 -->
+            <div class="steps-panel show" id="stepsPanel"></div>
+
+            <!-- 格式调整对话框 -->
+            <div class="format-box show" id="formatBox">
+                <label>AI 格式调整</label>
+                <div style="display:flex;gap:8px">
+                    <textarea id="formatPrompt" placeholder="输入调整要求，如：标题不要emoji、卖点行用数字序号、去掉装饰框..." style="flex:1"></textarea>
+                    <button onclick="applyFormatPrompt()" style="padding:8px 14px;border:none;border-radius:6px;background:#333;color:#fff;font-size:12px;cursor:pointer;white-space:nowrap;align-self:flex-end">应用到模板</button>
+                </div>
+                <div class="hint">输入排版要求后点"应用到模板"，AI 会调整上方的文案模板。执行时也会作为 --format-prompt 传给生成脚本。</div>
+            </div>
+        </div>
     </div>
 
     <!-- Cookie 弹窗 -->
@@ -719,6 +752,13 @@
         function toggleChip(el) {
             el.classList.toggle('active');
             updateStepsPanel();
+        }
+        function toggleEditMode() {
+            const body = document.getElementById('editModeBody');
+            const arrow = document.getElementById('editModeArrow');
+            const show = body.style.display === 'none';
+            body.style.display = show ? '' : 'none';
+            arrow.classList.toggle('open', show);
         }
 
         // 流程表格数据
