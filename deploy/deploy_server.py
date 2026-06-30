@@ -322,6 +322,25 @@ def api_links_post():
         return jsonify({'ok': False, 'error': str(e)}), 500
 
 
+# ========== 素材列表 ==========
+MATERIAL_DIR = os.path.join(EMON_DIR, '素材')
+MATERIAL_FOLDERS = ['群发', '朋友圈', '私信', '小课包', '小课包朋友圈']
+
+
+@app.route('/api/materials', methods=['GET'])
+def api_materials_get():
+    result = {}
+    for folder in MATERIAL_FOLDERS:
+        path = os.path.join(MATERIAL_DIR, folder)
+        if os.path.isdir(path):
+            files = sorted([f for f in os.listdir(path) if not f.startswith('.')],
+                           reverse=True)
+            result[folder] = files
+        else:
+            result[folder] = []
+    return jsonify(result)
+
+
 # ========== 模板格式调整 ==========
 @app.route('/api/format-template', methods=['POST'])
 def api_format_template():

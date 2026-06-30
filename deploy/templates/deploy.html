@@ -383,6 +383,54 @@
         .edit-mode-body {
             margin-top: 12px;
         }
+        .section-toggle {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 14px;
+            background: #fafafa;
+            border-radius: 6px;
+            margin-bottom: 0;
+            margin-top: 10px;
+            border: 1px solid #e5e5e5;
+            font-size: 12px;
+            color: #555;
+            cursor: pointer;
+            user-select: none;
+        }
+        .section-toggle:hover { background: #f0f0f0; }
+        .section-toggle .arrow {
+            font-size: 9px;
+            transition: transform .2s;
+        }
+        .section-toggle .arrow.open { transform: rotate(90deg); }
+        .section-body {
+            margin-top: 8px;
+            margin-bottom: 4px;
+        }
+        .material-folder {
+            margin-bottom: 12px;
+        }
+        .material-folder h5 {
+            font-size: 12px;
+            color: #333;
+            margin-bottom: 4px;
+            padding: 4px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .material-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .material-list .file {
+            font-size: 10px;
+            padding: 2px 6px;
+            background: #f5f5f5;
+            border-radius: 3px;
+            color: #555;
+            border: 1px solid #e5e5e5;
+        }
 
         /* 链接管理 */
         .links-bar {
@@ -628,17 +676,32 @@
                 <button onclick="openLinksModal()">查看/编辑</button>
             </div>
 
-            <!-- 步骤说明 -->
+            <!-- 步骤说明（流程表格） -->
             <div class="steps-panel show" id="stepsPanel"></div>
 
-            <!-- 格式调整对话框 -->
-            <div class="format-box show" id="formatBox">
-                <label>AI 格式调整</label>
-                <div style="display:flex;gap:8px">
-                    <textarea id="formatPrompt" placeholder="输入调整要求，如：标题不要emoji、卖点行用数字序号、去掉装饰框..." style="flex:1"></textarea>
-                    <button onclick="applyFormatPrompt()" style="padding:8px 14px;border:none;border-radius:6px;background:#333;color:#fff;font-size:12px;cursor:pointer;white-space:nowrap;align-self:flex-end">应用到模板</button>
+            <!-- 文案模板（折叠） -->
+            <div class="section-toggle" onclick="toggleSection('templateSection')">
+                <span class="arrow" id="templateSectionArrow">▶</span> 文案模板
+            </div>
+            <div class="section-body" id="templateSection" style="display:none">
+                <div id="templateContent"></div>
+                <!-- 格式调整 -->
+                <div class="format-box show" id="formatBox">
+                    <label>AI 格式调整</label>
+                    <div style="display:flex;gap:8px">
+                        <textarea id="formatPrompt" placeholder="输入调整要求，如：标题不要emoji、卖点行用数字序号、去掉装饰框..." style="flex:1"></textarea>
+                        <button onclick="applyFormatPrompt()" style="padding:8px 14px;border:none;border-radius:6px;background:#333;color:#fff;font-size:12px;cursor:pointer;white-space:nowrap;align-self:flex-end">应用到模板</button>
+                    </div>
+                    <div class="hint">输入排版要求后点"应用到模板"，AI 会调整上方的文案模板格式。</div>
                 </div>
-                <div class="hint">输入排版要求后点"应用到模板"，AI 会调整上方的文案模板。执行时也会作为 --format-prompt 传给生成脚本。</div>
+            </div>
+
+            <!-- 素材列表（折叠） -->
+            <div class="section-toggle" onclick="toggleSection('materialSection'); loadMaterials()">
+                <span class="arrow" id="materialSectionArrow">▶</span> 素材列表
+            </div>
+            <div class="section-body" id="materialSection" style="display:none">
+                <div id="materialContent"><div class="hint">加载中...</div></div>
             </div>
         </div>
     </div>
@@ -760,6 +823,33 @@
             body.style.display = show ? '' : 'none';
             arrow.classList.toggle('open', show);
         }
+        function toggleSection(id) {
+            const body = document.getElementById(id);
+            const arrow = document.getElementById(id + 'Arrow');
+            const show = body.style.display === 'none';
+            body.style.display = show ? '' : 'none';
+            if (arrow) arrow.classList.toggle('open', show);
+        }
+        let materialsLoaded = false;
+        function loadMaterials() {
+            if (materialsLoaded) return;
+            fetch('/api/materials').then(r => r.json()).then(data => {
+                materialsLoaded = true;
+                const el = document.getElementById('materialContent');
+                let html = '';
+                const labels = {'群发': '会员群发图', '朋友圈': '会员朋友圈图', '私信': '会员私信图', '小课包': '小课包群发图', '小课包朋友圈': '小课包朋友圈图'};
+                for (const [folder, files] of Object.entries(data)) {
+                    html += `<div class="material-folder"><h5>${labels[folder] || folder}（${files.length}张）</h5>`;
+                    html += '<div class="material-list">';
+                    files.slice(0, 30).forEach(f => { html += `<span class="file">${f}</span>`; });
+                    if (files.length > 30) html += `<span class="file" style="color:#999">...还有${files.length - 30}张</span>`;
+                    html += '</div></div>';
+                }
+                el.innerHTML = html;
+            }).catch(e => {
+                document.getElementById('materialContent').innerHTML = '<div class="hint" style="color:red">加载失败: ' + e.message + '</div>';
+            });
+        }
 
         // 流程表格数据
         const FLOW_DATA = {
@@ -801,22 +891,29 @@
 
         function updateStepsPanel() {
             const panel = document.getElementById('stepsPanel');
+            const tmplPanel = document.getElementById('templateContent');
             const mode = document.querySelector('.chip[data-group="mode"].active')?.dataset.val || 'all';
             const dacu = document.querySelector('.chip[data-val="dacu"]').classList.contains('active');
             const generate = document.querySelector('.chip[data-val="generate"]').classList.contains('active');
 
-            let html = '';
+            let flowHtml = '';
+            let tmplHtml = '';
 
             if (mode === 'all') {
-                html += renderModeSteps('小课包', dacu, generate);
-                html += '<div style="height:12px"></div>';
-                html += renderModeSteps('会员', dacu, generate);
+                flowHtml += renderFlowTable('小课包', dacu, generate);
+                flowHtml += '<div style="height:12px"></div>';
+                flowHtml += renderFlowTable('会员', dacu, generate);
+                tmplHtml += renderTemplates('小课包', dacu);
+                tmplHtml += '<div style="height:12px"></div>';
+                tmplHtml += renderTemplates('会员', dacu);
             } else {
-                html += renderModeSteps(mode, dacu, generate);
+                flowHtml += renderFlowTable(mode, dacu, generate);
+                tmplHtml += renderTemplates(mode, dacu);
             }
 
-            panel.innerHTML = html;
+            panel.innerHTML = flowHtml;
             panel.classList.add('show');
+            if (tmplPanel) tmplPanel.innerHTML = tmplHtml;
         }
 
         // 变量说明（含素材来源）
@@ -846,14 +943,12 @@
             '链接': '来源：data/链接.xlsx → 会员链接 sheet → 大促行 → "群发"或"朋友圈"列',
         };
 
-        function renderModeSteps(mode, dacu, generate) {
+        function renderFlowTable(mode, dacu, generate) {
             let key = mode;
             if (mode === '会员' && dacu) key = '会员_dacu';
             const flow = FLOW_DATA[key];
-            const tmpls = TEMPLATES[key];
             if (!flow) return '';
 
-            // 流程表格
             let html = `<h4>${mode}${dacu && mode === '会员' ? '（大促模式）' : ''}</h4>`;
             html += '<table class="flow-table"><tr><th>任务</th><th>石墨列</th><th>发送时间</th><th>素材来源</th><th>需更新素材库</th></tr>';
             if (generate) {
@@ -869,9 +964,16 @@
                 </tr>`;
             });
             html += '</table>';
+            return html;
+        }
 
-            // 文案模板（群发默认展开，其他折叠）
-            html += '<div class="template-section"><h5>文案模板 <span class="sub">（点击<span class="var">{变量}</span>查看来源）</span></h5>';
+        function renderTemplates(mode, dacu) {
+            let key = mode;
+            if (mode === '会员' && dacu) key = '会员_dacu';
+            const tmpls = TEMPLATES[key];
+            if (!tmpls) return '';
+
+            let html = `<div class="template-section"><h5>${mode}${dacu && mode === '会员' ? '（大促）' : ''} <span class="sub">（点击<span class="var">{变量}</span>查看来源）</span></h5>`;
             const channels = ['群发', '朋友圈', '私信'];
             channels.forEach((ch, i) => {
                 const text = tmpls[ch];
@@ -886,7 +988,6 @@
                 }
             });
             html += '</div>';
-
             return html;
         }
 
