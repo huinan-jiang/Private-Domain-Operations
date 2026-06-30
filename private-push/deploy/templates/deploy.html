@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>私域推送部署</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding-top: 8vh;
+        }
+        .main { width: 460px; }
+        h1 {
+            font-size: 22px;
+            font-weight: 600;
+            color: #333;
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        /* Cookie 状态 */
+        .cookie-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1.5px solid #e5e5e5;
+        }
+        .cookie-bar .status {
+            font-size: 13px;
+            color: #666;
+        }
+        .cookie-bar .status.ok { color: #16a34a; }
+        .cookie-bar .status.err { color: #dc2626; }
+        .cookie-bar button {
+            padding: 5px 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            color: #666;
+        }
+        .cookie-bar button:hover { border-color: #999; }
+
+        /* Cookie 弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px;
+            width: 500px;
+            max-width: 90vw;
+        }
+        .modal h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #333;
+        }
+        .modal p {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 12px;
+        }
+        .modal textarea {
+            width: 100%;
+            height: 120px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            padding: 12px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            font-size: 11px;
+            resize: vertical;
+            outline: none;
+        }
+        .modal textarea:focus { border-color: #333; }
+        .modal-btns {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+            justify-content: flex-end;
+        }
+        .modal-btns button {
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+        }
+        .modal-btns .cancel { background: #f0f0f0; color: #666; }
+        .modal-btns .save { background: #333; color: #fff; }
+
+        /* 日期行 */
+        .date-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            align-items: center;
+            justify-content: center;
+        }
+        .date-row input {
+            width: 100px;
+            padding: 10px 0;
+            border: none;
+            border-bottom: 2px solid #ddd;
+            background: transparent;
+            font-size: 20px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            text-align: center;
+            letter-spacing: 3px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .date-row input:focus { border-color: #333; }
+        .date-sep { font-size: 18px; color: #999; }
+
+        /* 选项区 */
+        .options {
+            margin-bottom: 20px;
+        }
+        .option-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .chip {
+            padding: 6px 14px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 13px;
+            cursor: pointer;
+            color: #666;
+            transition: all 0.15s;
+            user-select: none;
+        }
+        .chip:hover { border-color: #999; }
+        .chip.active { background: #333; color: #fff; border-color: #333; }
+
+        /* 步骤说明 */
+        .steps-panel {
+            display: none;
+            margin-bottom: 20px;
+            background: #fff;
+            border-radius: 8px;
+            border: 1.5px solid #e5e5e5;
+            padding: 14px 16px;
+        }
+        .steps-panel.show { display: block; }
+        .steps-panel h4 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .steps-panel ol {
+            padding-left: 18px;
+            margin: 0;
+        }
+        .steps-panel li {
+            font-size: 12px;
+            color: #555;
+            line-height: 1.8;
+        }
+        .steps-panel li .sub {
+            color: #999;
+            font-size: 11px;
+        }
+        .steps-panel .template-section {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #f0f0f0;
+        }
+        .steps-panel .template-section h5 {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 6px;
+        }
+        .steps-panel .template-block {
+            background: #f8f8f8;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            font-size: 11px;
+            color: #444;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-all;
+            margin-bottom: 8px;
+            border: 1px solid #eee;
+            outline: none;
+            min-height: 60px;
+            cursor: text;
+            transition: border-color 0.2s;
+        }
+        .steps-panel .template-block:focus {
+            border-color: #333;
+            background: #fff;
+        }
+        .steps-panel .template-label {
+            font-size: 11px;
+            color: #999;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+        .steps-panel .template-block .var {
+            background: #e8f4fd;
+            color: #0369a1;
+            border-radius: 3px;
+            padding: 0 3px;
+            font-weight: 500;
+            cursor: pointer;
+            position: relative;
+        }
+        .steps-panel .template-block .var:hover {
+            background: #bfdbfe;
+        }
+        .steps-panel .template-legend {
+            font-size: 10px;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+        .steps-panel .template-legend .var {
+            background: #e8f4fd;
+            color: #0369a1;
+            border-radius: 3px;
+            padding: 0 3px;
+            font-weight: 500;
+            font-size: 10px;
+        }
+        .template-collapse {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            padding: 6px 0;
+            user-select: none;
+        }
+        .template-collapse .arrow {
+            font-size: 10px;
+            color: #999;
+            transition: transform 0.2s;
+        }
+        .template-collapse.open .arrow {
+            transform: rotate(90deg);
+        }
+        .template-collapse .label {
+            font-size: 11px;
+            color: #999;
+            font-weight: 500;
+        }
+        .template-collapse-body {
+            display: none;
+        }
+        .template-collapse-body.open {
+            display: block;
+        }
+        /* 变量详情弹窗 */
+        .var-tooltip {
+            position: fixed;
+            background: #1a1a2e;
+            color: #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 11px;
+            line-height: 1.5;
+            max-width: 280px;
+            z-index: 200;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+        .var-tooltip .var-name {
+            color: #60a5fa;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+        .var-tooltip .var-desc {
+            color: #cbd5e1;
+        }
+
+        /* 流程表格 */
+        .flow-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin: 10px 0 16px;
+        }
+        .flow-table th {
+            text-align: left;
+            padding: 6px 6px;
+            border-bottom: 1.5px solid #ddd;
+            font-weight: 600;
+            color: #555;
+            font-size: 10px;
+            white-space: nowrap;
+        }
+        .flow-table td {
+            padding: 5px 6px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #444;
+            vertical-align: top;
+        }
+        .flow-table tr:hover td {
+            background: #fafafa;
+        }
+
+        /* 格式调整输入 */
+        .format-box {
+            margin-bottom: 20px;
+            display: none;
+        }
+        .format-box.show { display: block; }
+        .format-box textarea {
+            width: 100%;
+            height: 60px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 12px;
+            resize: vertical;
+            outline: none;
+            font-family: inherit;
+        }
+        .format-box textarea:focus { border-color: #333; }
+        .format-box .hint {
+            font-size: 11px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .format-box label {
+            font-size: 12px;
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        /* 编辑模式 */
+        .edit-mode-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 14px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 0;
+            margin-top: 20px;
+            border: 1.5px solid #e5e5e5;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            user-select: none;
+            transition: background .15s;
+        }
+        .edit-mode-bar:hover { background: #fafafa; }
+        .edit-mode-bar .arrow {
+            font-size: 10px;
+            transition: transform .2s;
+        }
+        .edit-mode-bar .arrow.open { transform: rotate(90deg); }
+        .edit-mode-body {
+            margin-top: 12px;
+        }
+        .section-toggle {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 14px;
+            background: #fafafa;
+            border-radius: 6px;
+            margin-bottom: 0;
+            margin-top: 10px;
+            border: 1px solid #e5e5e5;
+            font-size: 12px;
+            color: #555;
+            cursor: pointer;
+            user-select: none;
+        }
+        .section-toggle:hover { background: #f0f0f0; }
+        .section-toggle .arrow {
+            font-size: 9px;
+            transition: transform .2s;
+        }
+        .section-toggle .arrow.open { transform: rotate(90deg); }
+        .section-body {
+            margin-top: 8px;
+            margin-bottom: 4px;
+        }
+        .folder-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            background: #fff;
+            border: 1px solid #e5e5e5;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+        .folder-item:hover { background: #f8f8f8; }
+        .folder-icon { font-size: 16px; }
+        .folder-name { font-size: 13px; font-weight: 500; color: #333; }
+        .folder-desc { font-size: 11px; color: #999; margin-left: auto; }
+        .material-folder {
+            margin-bottom: 12px;
+        }
+        .material-folder-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 6px;
+        }
+        .material-folder-header h5 {
+            font-size: 12px;
+            color: #333;
+            margin: 0;
+        }
+        .material-folder-header .upload-btn {
+            font-size: 10px;
+            padding: 2px 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #fff;
+            cursor: pointer;
+            color: #555;
+        }
+        .material-folder-header .upload-btn:hover { border-color: #999; }
+        .material-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .material-list .file {
+            font-size: 10px;
+            padding: 2px 6px;
+            background: #f5f5f5;
+            border-radius: 3px;
+            color: #555;
+            border: 1px solid #e5e5e5;
+        }
+        .xkb-cycle {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            padding: 8px 0;
+        }
+        .xkb-cycle .theme {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background: #f5f5f5;
+            border: 1px solid #e5e5e5;
+            color: #555;
+        }
+        .xkb-cycle .theme.current {
+            background: #0369a1;
+            color: #fff;
+            border-color: #0369a1;
+            font-weight: 500;
+        }
+
+        /* 链接管理 */
+        .links-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1.5px solid #e5e5e5;
+        }
+        .links-bar .info { font-size: 13px; color: #666; }
+        .links-bar button {
+            padding: 5px 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            color: #666;
+        }
+        .links-bar button:hover { border-color: #999; }
+        .links-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-bottom: 14px;
+        }
+        .links-table th {
+            text-align: left;
+            padding: 6px 8px;
+            border-bottom: 1.5px solid #ddd;
+            font-weight: 600;
+            color: #555;
+            font-size: 11px;
+        }
+        .links-table td {
+            padding: 5px 8px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #444;
+        }
+        .links-table input {
+            width: 100%;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            padding: 4px 6px;
+            font-size: 11px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            outline: none;
+        }
+        .links-table input:focus { border-color: #333; }
+        .links-modal-tabs {
+            display: flex;
+            gap: 0;
+            margin-bottom: 14px;
+            border-bottom: 1.5px solid #eee;
+        }
+        .links-modal-tabs button {
+            padding: 8px 16px;
+            border: none;
+            background: none;
+            font-size: 13px;
+            color: #999;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1.5px;
+        }
+        .links-modal-tabs button.active {
+            color: #333;
+            border-bottom-color: #333;
+            font-weight: 500;
+        }
+
+        /* 按钮 */
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+        }
+        .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .btn-primary { background: #333; color: #fff; }
+        .btn-primary:hover:not(:disabled) { background: #111; }
+        .btn-abort {
+            background: none; color: #999; font-size: 14px;
+            margin-top: 12px; display: none;
+        }
+        .btn-abort:hover { color: #e44; }
+
+        /* 日志 */
+        .log-panel {
+            display: none;
+            margin-top: 20px;
+            background: #1a1a2e;
+            border-radius: 8px;
+            padding: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .log-panel div { color: #aaa; }
+        .log-panel div.err { color: #f87171; }
+        .log-panel div.ok { color: #4ade80; }
+        .log-panel div.cmd { color: #60a5fa; }
+
+        /* 状态 */
+        .status-bar {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 14px;
+            color: #666;
+            min-height: 24px;
+        }
+        .status-bar.ok { color: #16a34a; }
+        .status-bar.err { color: #dc2626; }
+
+        /* 定时设置 */
+        .schedule-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1.5px solid #e5e5e5;
+        }
+        .schedule-bar .info { font-size: 13px; color: #666; }
+        .schedule-bar .info.active { color: #16a34a; }
+        .schedule-bar button {
+            padding: 5px 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            color: #666;
+        }
+        .schedule-bar button:hover { border-color: #999; }
+
+        /* 定时弹窗 */
+        .schedule-form { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+        .schedule-form select, .schedule-form input {
+            padding: 8px 10px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+        }
+        .schedule-form select:focus, .schedule-form input:focus { border-color: #333; }
+        .schedule-form label { font-size: 13px; color: #666; }
+
+        /* 确认横幅 */
+        .confirm-banner {
+            display: none;
+            background: #fef3c7;
+            border: 1.5px solid #f59e0b;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .confirm-banner.show { display: block; }
+        .confirm-banner p { font-size: 13px; color: #92400e; margin-bottom: 8px; }
+        .confirm-banner button {
+            padding: 6px 16px;
+            border: none;
+            border-radius: 6px;
+            background: #333;
+            color: #fff;
+            font-size: 13px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="main">
+        <h1>私域推送部署</h1>
+
+        <!-- Cookie 状态 -->
+        <div class="cookie-bar">
+            <span class="status {{ 'ok' if cookie_valid else 'err' }}" id="cookieStatus">
+                {{ '已配置' if cookie_valid else '未配置 Cookie' }}
+            </span>
+            <button onclick="openCookieModal()">{{ '更新' if cookie_valid else '粘贴' }} Cookie</button>
+        </div>
+
+        <!-- 定时任务 -->
+        <div class="schedule-bar">
+            <span class="info" id="scheduleInfo">定时未开启</span>
+            <button onclick="openScheduleModal()">设置定时</button>
+        </div>
+
+        <!-- 定时确认横幅 -->
+        <div class="confirm-banner" id="confirmBanner">
+            <p id="confirmText">定时任务即将执行，确认参数后点击开始</p>
+            <button onclick="confirmSchedule()">确认并执行</button>
+        </div>
+
+        <!-- 日期 -->
+        <div class="date-row">
+            <input type="text" id="startDate" value="{{ start_date }}" maxlength="4" placeholder="0707">
+            <span class="date-sep">~</span>
+            <input type="text" id="endDate" value="{{ end_date }}" maxlength="4" placeholder="0713">
+        </div>
+
+        <!-- 选项 -->
+        <div class="options">
+            <div class="option-row">
+                <span class="chip active" data-group="mode" data-val="all" onclick="selectChip(this)">全部</span>
+                <span class="chip" data-group="mode" data-val="小课包" onclick="selectChip(this)">小课包</span>
+                <span class="chip" data-group="mode" data-val="会员" onclick="selectChip(this)">会员</span>
+            </div>
+            <div class="option-row">
+                <span class="chip" data-group="flag" data-val="dacu" onclick="toggleChip(this)">大促模式</span>
+                <span class="chip" data-group="flag" data-val="generate" onclick="toggleChip(this)">生成文案</span>
+            </div>
+        </div>
+
+        <!-- 开始 -->
+        <button class="btn btn-primary" id="btnStart" onclick="start()">开始配置</button>
+        <button class="btn btn-abort" id="btnAbort" onclick="abort()">中止</button>
+
+        <div class="status-bar" id="statusBar"></div>
+        <div class="log-panel" id="logPanel"></div>
+
+        <!-- 编辑模式 -->
+        <div class="edit-mode-bar" onclick="toggleEditMode()">
+            <span class="arrow" id="editModeArrow">▶</span> 编辑模式
+        </div>
+        <div class="edit-mode-body" id="editModeBody" style="display:none">
+            <!-- 步骤说明（流程表格） -->
+            <div class="steps-panel show" id="stepsPanel"></div>
+
+            <!-- 文案模板（折叠） -->
+            <div class="section-toggle" onclick="toggleSection('templateSection')">
+                <span class="arrow" id="templateSectionArrow">▶</span> 文案模板
+            </div>
+            <div class="section-body" id="templateSection" style="display:none">
+                <div id="templateContent"></div>
+                <!-- 格式调整 -->
+                <div class="format-box show" id="formatBox">
+                    <label>AI 格式调整</label>
+                    <div style="display:flex;gap:8px">
+                        <textarea id="formatPrompt" placeholder="输入调整要求，如：标题不要emoji、卖点行用数字序号、去掉装饰框..." style="flex:1"></textarea>
+                        <button onclick="applyFormatPrompt()" style="padding:8px 14px;border:none;border-radius:6px;background:#333;color:#fff;font-size:12px;cursor:pointer;white-space:nowrap;align-self:flex-end">应用到模板</button>
+                    </div>
+                    <div class="hint">输入排版要求后点"应用到模板"，AI 会调整上方的文案模板格式。</div>
+                </div>
+            </div>
+
+            <!-- 素材列表（文件夹式） -->
+            <div class="section-toggle" onclick="toggleSection('materialSection')">
+                <span class="arrow" id="materialSectionArrow">▶</span> 素材列表
+            </div>
+            <div class="section-body" id="materialSection" style="display:none">
+                <!-- 推送链接 -->
+                <div class="folder-item" onclick="openLinksModal()">
+                    <span class="folder-icon">📋</span>
+                    <span class="folder-name">推送链接</span>
+                    <span class="folder-desc">查看/编辑链接配置</span>
+                </div>
+                <!-- 小课包周期 -->
+                <div class="folder-item" onclick="toggleSection('xkbCyclePanel'); loadXkbCycle()">
+                    <span class="folder-icon">🔄</span>
+                    <span class="folder-name">小课包周期</span>
+                    <span class="folder-desc" id="xkbCyclePreview">14个主题循环</span>
+                </div>
+                <div class="section-body" id="xkbCyclePanel" style="display:none">
+                    <div id="xkbCycleContent"></div>
+                </div>
+                <!-- 图片素材 -->
+                <div class="folder-item" onclick="toggleSection('imgMaterialPanel'); loadMaterials()">
+                    <span class="folder-icon">🖼️</span>
+                    <span class="folder-name">图片素材</span>
+                    <span class="folder-desc">浏览/上传素材图</span>
+                </div>
+                <div class="section-body" id="imgMaterialPanel" style="display:none">
+                    <div id="materialContent"><div class="hint">加载中...</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cookie 弹窗 -->
+    <div class="modal-overlay" id="cookieModal">
+        <div class="modal">
+            <h3>粘贴 Cookie</h3>
+            <p>从浏览器开发者工具复制 dora.example.com 的 Cookie（Request Headers 中的 Cookie 字段值）</p>
+            <textarea id="cookieInput" placeholder="PERSISTENT=...; SESS=...; SESS_V2=..."></textarea>
+            <div class="modal-btns">
+                <button class="cancel" onclick="closeCookieModal()">取消</button>
+                <button class="save" onclick="saveCookie()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 定时设置弹窗 -->
+    <div class="modal-overlay" id="scheduleModal">
+        <div class="modal">
+            <h3>定时配置</h3>
+            <p>设定每周自动执行时间，执行前 5 分钟会弹出确认，可修改参数</p>
+            <div class="schedule-form">
+                <label>每周</label>
+                <select id="schedWeekday">
+                    <option value="0">周一</option>
+                    <option value="1">周二</option>
+                    <option value="2">周三</option>
+                    <option value="3">周四</option>
+                    <option value="4">周五</option>
+                    <option value="5">周六</option>
+                    <option value="6">周日</option>
+                </select>
+                <input type="time" id="schedTime" value="09:00">
+            </div>
+            <div class="schedule-form">
+                <label>模式</label>
+                <select id="schedMode">
+                    <option value="all">全部</option>
+                    <option value="小课包">小课包</option>
+                    <option value="会员">会员</option>
+                </select>
+                <label style="margin-left:10px">
+                    <input type="checkbox" id="schedDacu"> 大促
+                </label>
+                <label style="margin-left:10px">
+                    <input type="checkbox" id="schedGenerate" checked> 生成文案
+                </label>
+            </div>
+            <div class="modal-btns">
+                <button class="cancel" onclick="closeScheduleModal()">取消</button>
+                <button class="cancel" onclick="disableSchedule()" style="color:#dc2626">关闭定时</button>
+                <button class="save" onclick="saveSchedule()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 链接编辑弹窗 -->
+    <div class="modal-overlay" id="linksModal">
+        <div class="modal" style="width:680px">
+            <h3>推送链接配置</h3>
+            <p>编辑后点保存，会更新 data/链接.xlsx</p>
+            <div class="links-modal-tabs">
+                <button class="active" onclick="switchLinksTab('会员')">会员链接</button>
+                <button onclick="switchLinksTab('小课包')">小课包链接</button>
+            </div>
+            <div id="linksContent"></div>
+            <div class="modal-btns">
+                <button class="cancel" onclick="closeLinksModal()">取消</button>
+                <button class="save" onclick="saveLinks()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+
+        // Cookie
+        function openCookieModal() {
+            document.getElementById('cookieModal').classList.add('show');
+            document.getElementById('cookieInput').focus();
+        }
+        function closeCookieModal() {
+            document.getElementById('cookieModal').classList.remove('show');
+        }
+        async function saveCookie() {
+            const cookie = document.getElementById('cookieInput').value.trim();
+            if (!cookie) { alert('请粘贴 cookie 内容'); return; }
+            const res = await fetch('/api/cookie', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({cookie})
+            });
+            const data = await res.json();
+            if (data.ok) {
+                document.getElementById('cookieStatus').textContent = '已配置';
+                document.getElementById('cookieStatus').className = 'status ok';
+                closeCookieModal();
+            } else {
+                alert(data.error || '保存失败');
+            }
+        }
+
+        // 选项
+        function selectChip(el) {
+            const group = el.dataset.group;
+            document.querySelectorAll(`.chip[data-group="${group}"]`).forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            updateStepsPanel();
+        }
+        function toggleChip(el) {
+            el.classList.toggle('active');
+            updateStepsPanel();
+        }
+        function toggleEditMode() {
+            const body = document.getElementById('editModeBody');
+            const arrow = document.getElementById('editModeArrow');
+            const show = body.style.display === 'none';
+            body.style.display = show ? '' : 'none';
+            arrow.classList.toggle('open', show);
+        }
+        function toggleSection(id) {
+            const body = document.getElementById(id);
+            const arrow = document.getElementById(id + 'Arrow');
+            const show = body.style.display === 'none';
+            body.style.display = show ? '' : 'none';
+            if (arrow) arrow.classList.toggle('open', show);
+        }
+        let materialsLoaded = false;
+        function loadMaterials(force) {
+            if (materialsLoaded && !force) return;
+            fetch('/api/materials').then(r => r.json()).then(data => {
+                materialsLoaded = true;
+                const el = document.getElementById('materialContent');
+                let html = '';
+                const labels = {'群发': '会员群发图', '朋友圈': '会员朋友圈图', '私信': '会员私信图', '小课包': '小课包群发图', '小课包朋友圈': '小课包朋友圈图'};
+                for (const [folder, files] of Object.entries(data)) {
+                    html += `<div class="material-folder"><div class="material-folder-header"><h5>${labels[folder] || folder}（${files.length}张）</h5>`;
+                    html += `<label class="upload-btn">上传 <input type="file" multiple accept="image/*" style="display:none" onchange="uploadMaterial('${folder}', this.files)"></label>`;
+                    html += '</div><div class="material-list">';
+                    files.slice(0, 30).forEach(f => { html += `<span class="file">${f}</span>`; });
+                    if (files.length > 30) html += `<span class="file" style="color:#999">...还有${files.length - 30}张</span>`;
+                    html += '</div></div>';
+                }
+                el.innerHTML = html;
+            }).catch(e => {
+                document.getElementById('materialContent').innerHTML = '<div class="hint" style="color:red">加载失败: ' + e.message + '</div>';
+            });
+        }
+        function uploadMaterial(folder, files) {
+            if (!files.length) return;
+            const fd = new FormData();
+            fd.append('folder', folder);
+            for (let f of files) fd.append('files', f);
+            fetch('/api/materials/upload', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(d => {
+                    if (d.ok) {
+                        alert(`已上传 ${d.uploaded.length} 个文件到 ${folder}`);
+                        loadMaterials(true);
+                    } else {
+                        alert('上传失败: ' + d.error);
+                    }
+                });
+        }
+        let xkbLoaded = false;
+        function loadXkbCycle() {
+            if (xkbLoaded) return;
+            fetch('/api/xkb-cycle').then(r => r.json()).then(data => {
+                xkbLoaded = true;
+                const el = document.getElementById('xkbCycleContent');
+                let html = '<div class="xkb-cycle">';
+                data.themes.forEach((t, i) => {
+                    const cls = i === data.current_index ? 'theme current' : 'theme';
+                    html += `<span class="${cls}">${i + 1}. ${t}</span>`;
+                });
+                html += '</div>';
+                html += `<div class="hint" style="margin-top:4px">当前主题: <b>${data.current_theme}</b>（第${data.current_index + 1}个）</div>`;
+                el.innerHTML = html;
+                document.getElementById('xkbCyclePreview').textContent = `当前: ${data.current_theme}`;
+            });
+        }
+
+        // 流程表格数据
+        const FLOW_DATA = {
+            '小课包': [
+                { step: '生成文案', task: '群发', col: 'G列', time: '每天 19:00', material: '素材库小程序卡片（按主题匹配，备注"{主题}-百科社群"）', needUpdate: true },
+                { step: '生成文案', task: '朋友圈', col: 'H列', time: '每天 19:00', material: '素材/小课包朋友圈/{主题}·百科朋友圈.jpg（直接上传，不走素材库）', needUpdate: false },
+                { step: '生成文案', task: '私信', col: 'F列', time: '仅周六 18/19/20:00', material: '素材库小程序卡片（同群发卡片）', needUpdate: true },
+            ],
+            '会员': [
+                { step: '生成文案', task: '群发', col: 'D列', time: '每天 12:00', material: '素材库小程序卡片（备注"百科社群周X"，X=星期）', needUpdate: true },
+                { step: '生成文案', task: '朋友圈', col: 'E列', time: '每天 12:00', material: '素材/朋友圈/{日期}朋友圈.jpg（直接上传）', needUpdate: false },
+                { step: '生成文案', task: '私信', col: 'C列', time: '仅周二 12/13/14:00', material: '素材库小程序卡片（备注"百科私信"）', needUpdate: true },
+            ],
+            '会员_dacu': [
+                { step: '生成文案', task: '群发', col: 'D列', time: '每天 12:00', material: '素材库小程序卡片（备注"大促-社群"）', needUpdate: true },
+                { step: '生成文案', task: '朋友圈', col: 'E列', time: '每天 12:00', material: '素材/朋友圈/{日期}朋友圈.jpg（直接上传）', needUpdate: false },
+                { step: '生成文案', task: '私信', col: 'C列', time: '仅周二 12/13/14:00', material: '素材库小程序卡片（备注"大促-私信"）', needUpdate: true },
+            ],
+        };
+
+        // 模板数据
+        const TEMPLATES = {
+            '小课包': {
+                '群发': '{主题emoji} 0.1元小课包上新｜{AI生成标题}\n{小课包群发链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包群发链接2}',
+                '朋友圈': '{主题emoji} 0.1元小课包上新｜{AI生成标题}\n{小课包朋友圈链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包朋友圈链接2}',
+                '私信': '{主题emoji} 0.1元小课包上新｜{AI生成标题}\n{小课包私信链接1}\n✨ {卖点1}\n🎯 {卖点2}\n🎬 {卖点3}\n\n🧧另享40+主题，400集3D动画，59元拥有：\n{小课包私信链接2}',
+            },
+            '会员': {
+                '群发': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员群发链接}\n🌟{引导语}',
+                '朋友圈': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员朋友圈链接}\n🌟{引导语}',
+                '私信': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{会员私信链接}\n🌟{引导语}',
+            },
+            '会员_dacu': {
+                '群发': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{链接}\n🌟{引导语}',
+                '朋友圈': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{链接}\n🌟{引导语}',
+                '私信': '📚【{大类}】百科科普课堂\n{开头语}{AI生成知识点}\n\n{月份}月周年大促\n👉 {卡型}：{价格} 🉐 {赠品}\n{会员私信链接}\n🌟{引导语}',
+            },
+        };
+
+        function updateStepsPanel() {
+            const panel = document.getElementById('stepsPanel');
+            const tmplPanel = document.getElementById('templateContent');
+            const mode = document.querySelector('.chip[data-group="mode"].active')?.dataset.val || 'all';
+            const dacu = document.querySelector('.chip[data-val="dacu"]').classList.contains('active');
+            const generate = document.querySelector('.chip[data-val="generate"]').classList.contains('active');
+
+            let flowHtml = '';
+            let tmplHtml = '';
+
+            if (mode === 'all') {
+                flowHtml += renderFlowTable('小课包', dacu, generate);
+                flowHtml += '<div style="height:12px"></div>';
+                flowHtml += renderFlowTable('会员', dacu, generate);
+                tmplHtml += renderTemplates('小课包', dacu);
+                tmplHtml += '<div style="height:12px"></div>';
+                tmplHtml += renderTemplates('会员', dacu);
+            } else {
+                flowHtml += renderFlowTable(mode, dacu, generate);
+                tmplHtml += renderTemplates(mode, dacu);
+            }
+
+            panel.innerHTML = flowHtml;
+            panel.classList.add('show');
+            if (tmplPanel) tmplPanel.innerHTML = tmplHtml;
+        }
+
+        // 变量说明（含素材来源）
+        const VAR_DESC = {
+            'AI生成标题': '来源：AI (智谱glm-4-flash) 生成\n内容：包含主题emoji+吸引描述\n示例："探秘钟表的机械密码"\n素材依据：THEME_MATERIALS 中该主题的真实课程内容',
+            '主题emoji': '来源：代码 THEME_EMOJI 映射表\n示例：蘑菇→🍄 火星→🚀 月球→🌙\n规则：14个主题各有固定emoji',
+            '小课包群发链接1': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包群发链接1"列\n内容：小课包体验购买短链',
+            '小课包群发链接2': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包群发链接2"列\n内容：59元会员购买短链',
+            '小课包朋友圈链接1': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包朋友圈链接1"列',
+            '小课包朋友圈链接2': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包朋友圈链接2"列',
+            '小课包私信链接1': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包私信链接1"列',
+            '小课包私信链接2': '来源：data/链接.xlsx → 小课包链接 sheet → 当前主题行 → "百科小课包私信链接2"列',
+            '卖点1': '来源：AI (智谱glm-4-flash) 生成\n规则：10-14字，前缀随机emoji(✨🎯🎬📚🌟)\n素材依据：THEME_MATERIALS 中该主题课程内容\n审核：生成后经 fact_check 校验真实性',
+            '卖点2': '来源：同卖点1，AI生成第2行卖点\n规则：10-14字，与卖点1 emoji不重复',
+            '卖点3': '来源：同卖点1，AI生成第3行卖点\n规则：10-14字。30%概率整体加装饰框(只保留前2行)',
+            '大类': '来源：代码 CATEGORIES 列表轮转\n内容：天文宇宙/自然生态/人文历史/科技发明/地球科学/生物奥秘 等\n规则：按 data/推送进度.json 中"会员位置"顺序轮转',
+            '开头语': '来源：代码 OPENING_TEXTS 随机选取\n候选：你知道吗？/ 你注意过吗？/ 你发现了吗？/ 有个秘密，/ 涨知识啦！',
+            'AI生成知识点': '来源：AI (智谱glm-4-flash) 生成\n内容：2-3句科普知识点\n素材依据：该大类下相关主题方向\n规则：不与历史知识点重复（data/会员知识点历史.json）',
+            '会员群发链接': '来源：data/链接.xlsx → 会员链接 sheet → 常规行 → "群发"列\n当前值：https://example.com/link',
+            '会员朋友圈链接': '来源：data/链接.xlsx → 会员链接 sheet → 常规行 → "朋友圈"列\n当前值：https://example.com/link',
+            '会员私信链接': '来源：data/链接.xlsx → 会员链接 sheet → 常规行 → "私信"列\n当前值：https://example.com/link',
+            '引导语': '来源：代码 GUIDE_TEXTS 随机选取\n候选：带孩子探索更多奥秘 / 陪孩子发现世界的精彩 / 让孩子的好奇心自由生长 / 给孩子打开知识的大门',
+            '月份': '来源：执行时当前月份\n示例：7（7月执行时）',
+            '卡型': '来源：代码 DACU_CARD_ROTATION 轮转\n规则：dayOfYear % 3 → 3年卡/2年卡/1年卡',
+            '价格': '来源：对应卡型固定值\n3年卡→直省1200，1999\n2年卡→直省500，1699\n1年卡→直省300，899',
+            '赠品': '来源：对应卡型固定值\n3年卡→儿童行李箱&AI词典笔\n2年卡→儿童行李箱\n1年卡→AI智能语音词典笔',
+            '链接': '来源：data/链接.xlsx → 会员链接 sheet → 大促行 → "群发"或"朋友圈"列',
+        };
+
+        function renderFlowTable(mode, dacu, generate) {
+            let key = mode;
+            if (mode === '会员' && dacu) key = '会员_dacu';
+            const flow = FLOW_DATA[key];
+            if (!flow) return '';
+
+            let html = `<h4>${mode}${dacu && mode === '会员' ? '（大促模式）' : ''}</h4>`;
+            html += '<table class="flow-table"><tr><th>任务</th><th>石墨列</th><th>发送时间</th><th>素材来源</th><th>需更新素材库</th></tr>';
+            if (generate) {
+                html += `<tr><td colspan="5" style="color:#0369a1;font-weight:500">→ 先执行：AI生成文案 + 写入石墨${dacu && mode === '会员' ? '（大促模板拼接）' : ''}</td></tr>`;
+            }
+            flow.forEach(row => {
+                html += `<tr>
+                    <td><b>${row.task}</b></td>
+                    <td>${row.col}</td>
+                    <td>${row.time}</td>
+                    <td style="font-size:10px">${row.material}</td>
+                    <td>${row.needUpdate ? '<span style="color:#16a34a">是</span>' : '<span style="color:#999">否（直传）</span>'}</td>
+                </tr>`;
+            });
+            html += '</table>';
+            return html;
+        }
+
+        function renderTemplates(mode, dacu) {
+            let key = mode;
+            if (mode === '会员' && dacu) key = '会员_dacu';
+            const tmpls = TEMPLATES[key];
+            if (!tmpls) return '';
+
+            let html = `<div class="template-section"><h5>${mode}${dacu && mode === '会员' ? '（大促）' : ''} <span class="sub">（点击<span class="var">{变量}</span>查看来源）</span></h5>`;
+            const channels = ['群发', '朋友圈', '私信'];
+            channels.forEach((ch, i) => {
+                const text = tmpls[ch];
+                if (!text) return;
+                const highlighted = text.replace(/\{([^}]+)\}/g, '<span class="var" data-var="$1" onclick="showVarDetail(event, \'$1\')">{$1}</span>');
+                if (ch === '群发') {
+                    html += `<div class="template-label">${ch}文案</div>`;
+                    html += `<div class="template-block" contenteditable="true" data-mode="${key}" data-ch="${ch}">${highlighted}</div>`;
+                } else {
+                    html += `<div class="template-collapse" onclick="toggleCollapse(this)"><span class="arrow">▶</span><span class="label">${ch}文案</span></div>`;
+                    html += `<div class="template-collapse-body"><div class="template-block" contenteditable="true" data-mode="${key}" data-ch="${ch}">${highlighted}</div></div>`;
+                }
+            });
+            html += '</div>';
+            return html;
+        }
+
+        function toggleCollapse(el) {
+            el.classList.toggle('open');
+            const body = el.nextElementSibling;
+            body.classList.toggle('open');
+        }
+
+        // 变量详情弹窗
+        let varTooltipEl = null;
+        function showVarDetail(event, varName) {
+            event.stopPropagation();
+            event.preventDefault();
+            if (varTooltipEl) { varTooltipEl.remove(); varTooltipEl = null; }
+
+            const desc = VAR_DESC[varName] || '动态变量，执行时自动填充';
+            const tip = document.createElement('div');
+            tip.className = 'var-tooltip';
+            tip.innerHTML = `<div class="var-name">{${varName}}</div><div class="var-desc">${desc.replace(/\n/g, '<br>')}</div>`;
+            document.body.appendChild(tip);
+
+            const rect = event.target.getBoundingClientRect();
+            tip.style.left = Math.min(rect.left, window.innerWidth - 300) + 'px';
+            tip.style.top = (rect.bottom + 6) + 'px';
+            varTooltipEl = tip;
+
+            setTimeout(() => {
+                document.addEventListener('click', closeVarTooltip, { once: true });
+            }, 10);
+        }
+        function closeVarTooltip() {
+            if (varTooltipEl) { varTooltipEl.remove(); varTooltipEl = null; }
+        }
+
+        // 初始化步骤面板
+        updateStepsPanel();
+
+        function getOptions() {
+            const mode = document.querySelector('.chip[data-group="mode"].active')?.dataset.val || 'all';
+            const dacu = document.querySelector('.chip[data-val="dacu"]').classList.contains('active');
+            const generate = document.querySelector('.chip[data-val="generate"]').classList.contains('active');
+            const format_prompt = document.getElementById('formatPrompt').value.trim();
+            const opts = { mode, dacu, generate };
+            if (format_prompt) opts.format_prompt = format_prompt;
+            return opts;
+        }
+
+        // 控制
+        function start() {
+            const s = document.getElementById('startDate').value.trim();
+            const e = document.getElementById('endDate').value.trim();
+            if (!s || !e) { alert('请填写日期'); return; }
+
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('btnAbort').style.display = 'block';
+            document.getElementById('logPanel').style.display = 'block';
+            document.getElementById('logPanel').innerHTML = '';
+            setStatus('执行中...', '');
+
+            socket.emit('start', { start_date: s, end_date: e, options: getOptions() });
+        }
+
+        function abort() {
+            socket.emit('abort', {});
+            document.getElementById('btnAbort').style.display = 'none';
+        }
+
+        function setStatus(text, cls) {
+            const el = document.getElementById('statusBar');
+            el.textContent = text;
+            el.className = 'status-bar ' + (cls || '');
+        }
+
+        function appendLog(text, cls) {
+            const panel = document.getElementById('logPanel');
+            const div = document.createElement('div');
+            div.className = cls || '';
+            div.textContent = text;
+            panel.appendChild(div);
+            panel.scrollTop = panel.scrollHeight;
+        }
+
+        function reset() {
+            document.getElementById('btnStart').disabled = false;
+            document.getElementById('btnAbort').style.display = 'none';
+        }
+
+        socket.on('event', (d) => {
+            switch (d.type) {
+                case 'start':
+                    appendLog(d.text, 'cmd');
+                    break;
+                case 'log':
+                    appendLog(d.text);
+                    // 高亮成功/失败行
+                    if (d.text.includes('成功') || d.text.includes('✓') || d.text.includes('done'))
+                        document.getElementById('logPanel').lastChild.className = 'ok';
+                    else if (d.text.includes('失败') || d.text.includes('✗') || d.text.includes('Error'))
+                        document.getElementById('logPanel').lastChild.className = 'err';
+                    break;
+                case 'done':
+                    setStatus('配置完成', 'ok');
+                    reset();
+                    break;
+                case 'fail':
+                    setStatus(d.text, 'err');
+                    appendLog(d.text, 'err');
+                    reset();
+                    break;
+                case 'busy':
+                    setStatus('任务进行中: ' + d.dates, '');
+                    document.getElementById('btnStart').disabled = true;
+                    document.getElementById('btnAbort').style.display = 'block';
+                    break;
+                case 'error':
+                    alert(d.text);
+                    reset();
+                    break;
+                case 'schedule_confirm':
+                    // 定时任务到期，弹出确认
+                    document.getElementById('confirmBanner').classList.add('show');
+                    document.getElementById('confirmText').textContent = d.text + '，确认参数后点击执行';
+                    break;
+            }
+        });
+
+        // ========== 定时 ==========
+        function openScheduleModal() {
+            document.getElementById('scheduleModal').classList.add('show');
+            loadSchedule();
+        }
+        function closeScheduleModal() {
+            document.getElementById('scheduleModal').classList.remove('show');
+        }
+
+        async function loadSchedule() {
+            const res = await fetch('/api/schedule');
+            const data = await res.json();
+            if (data.enabled) {
+                document.getElementById('schedWeekday').value = data.weekday ?? 0;
+                document.getElementById('schedTime').value =
+                    String(data.hour ?? 9).padStart(2,'0') + ':' + String(data.minute ?? 0).padStart(2,'0');
+                document.getElementById('schedMode').value = data.mode || 'all';
+                document.getElementById('schedDacu').checked = data.dacu || false;
+                document.getElementById('schedGenerate').checked = data.generate !== false;
+            }
+            updateScheduleInfo(data);
+        }
+
+        async function saveSchedule() {
+            const time = document.getElementById('schedTime').value.split(':');
+            const payload = {
+                enabled: true,
+                weekday: parseInt(document.getElementById('schedWeekday').value),
+                hour: parseInt(time[0]),
+                minute: parseInt(time[1]),
+                mode: document.getElementById('schedMode').value,
+                dacu: document.getElementById('schedDacu').checked,
+                generate: document.getElementById('schedGenerate').checked,
+            };
+            const res = await fetch('/api/schedule', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.ok) {
+                updateScheduleInfo(payload);
+                closeScheduleModal();
+            }
+        }
+
+        async function disableSchedule() {
+            await fetch('/api/schedule', { method: 'DELETE' });
+            updateScheduleInfo({ enabled: false });
+            closeScheduleModal();
+        }
+
+        function updateScheduleInfo(config) {
+            const el = document.getElementById('scheduleInfo');
+            if (!config || !config.enabled) {
+                el.textContent = '定时未开启';
+                el.className = 'info';
+            } else {
+                const days = ['周一','周二','周三','周四','周五','周六','周日'];
+                const t = String(config.hour ?? 9).padStart(2,'0') + ':' + String(config.minute ?? 0).padStart(2,'0');
+                el.textContent = `每${days[config.weekday ?? 0]} ${t} 自动执行`;
+                el.className = 'info active';
+            }
+        }
+
+        function confirmSchedule() {
+            document.getElementById('confirmBanner').classList.remove('show');
+            socket.emit('schedule_confirm', { options: getOptions() });
+        }
+
+        // 页面加载时获取定时状态
+        loadSchedule();
+
+        // ========== AI 格式调整 ==========
+        async function applyFormatPrompt() {
+            const prompt = document.getElementById('formatPrompt').value.trim();
+            if (!prompt) { alert('请输入调整要求'); return; }
+
+            // 收集当前所有模板内容
+            const blocks = document.querySelectorAll('.template-block[contenteditable]');
+            if (blocks.length === 0) { alert('没有可调整的模板'); return; }
+
+            const templates = [];
+            blocks.forEach(b => templates.push(b.innerText));
+
+            // 调后端 AI 接口
+            const btn = document.querySelector('#formatBox button');
+            btn.disabled = true;
+            btn.textContent = '调整中...';
+
+            try {
+                const res = await fetch('/api/format-template', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ prompt, templates })
+                });
+                const data = await res.json();
+                if (data.ok && data.results) {
+                    // 更新模板内容
+                    blocks.forEach((b, i) => {
+                        if (data.results[i]) b.innerText = data.results[i];
+                    });
+                } else {
+                    alert(data.error || '调整失败');
+                }
+            } catch (e) {
+                alert('请求失败: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '应用到模板';
+            }
+        }
+
+        // ========== 链接管理 ==========
+        let linksData = null;
+        let currentLinksTab = '会员';
+
+        function openLinksModal() {
+            document.getElementById('linksModal').classList.add('show');
+            loadLinks();
+        }
+        function closeLinksModal() {
+            document.getElementById('linksModal').classList.remove('show');
+        }
+
+        function switchLinksTab(tab) {
+            currentLinksTab = tab;
+            document.querySelectorAll('.links-modal-tabs button').forEach(b => {
+                b.classList.toggle('active', b.textContent.includes(tab));
+            });
+            renderLinksTable();
+        }
+
+        async function loadLinks() {
+            const res = await fetch('/api/links');
+            linksData = await res.json();
+            renderLinksTable();
+        }
+
+        function renderLinksTable() {
+            const container = document.getElementById('linksContent');
+            if (!linksData) { container.innerHTML = '加载中...'; return; }
+
+            if (currentLinksTab === '会员') {
+                const rows = linksData['会员链接'];
+                let html = '<table class="links-table"><tr><th>模式</th><th>私信</th><th>群发</th><th>朋友圈</th></tr>';
+                rows.forEach((r, i) => {
+                    html += `<tr>
+                        <td>${r['模式']}</td>
+                        <td><input data-sheet="会员链接" data-row="${i}" data-col="私信" value="${r['私信'] || ''}"></td>
+                        <td><input data-sheet="会员链接" data-row="${i}" data-col="群发" value="${r['群发'] || ''}"></td>
+                        <td><input data-sheet="会员链接" data-row="${i}" data-col="朋友圈" value="${r['朋友圈'] || ''}"></td>
+                    </tr>`;
+                });
+                html += '</table>';
+                container.innerHTML = html;
+            } else {
+                const rows = linksData['小课包链接'];
+                let html = '<table class="links-table"><tr><th>主题</th><th>私信链接1</th><th>群发链接1</th><th>朋友圈链接1</th></tr>';
+                rows.forEach((r, i) => {
+                    html += `<tr>
+                        <td style="white-space:nowrap">${r['主题']}</td>
+                        <td><input data-sheet="小课包链接" data-row="${i}" data-col="百科小课包私信链接1" value="${r['百科小课包私信链接1'] || ''}"></td>
+                        <td><input data-sheet="小课包链接" data-row="${i}" data-col="百科小课包群发链接1" value="${r['百科小课包群发链接1'] || ''}"></td>
+                        <td><input data-sheet="小课包链接" data-row="${i}" data-col="百科小课包朋友圈链接1" value="${r['百科小课包朋友圈链接1'] || ''}"></td>
+                    </tr>`;
+                });
+                html += '</table>';
+                container.innerHTML = html;
+            }
+        }
+
+        async function saveLinks() {
+            // 收集修改
+            const inputs = document.querySelectorAll('#linksContent input[data-sheet]');
+            const changes = [];
+            inputs.forEach(inp => {
+                const sheet = inp.dataset.sheet;
+                const row = parseInt(inp.dataset.row);
+                const col = inp.dataset.col;
+                const origRow = linksData[sheet][row];
+                if (origRow[col] !== inp.value) {
+                    changes.push({ sheet, row, col, value: inp.value });
+                }
+            });
+            if (changes.length === 0) { closeLinksModal(); return; }
+
+            const res = await fetch('/api/links', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ changes })
+            });
+            const data = await res.json();
+            if (data.ok) {
+                closeLinksModal();
+            } else {
+                alert(data.error || '保存失败');
+            }
+        }
+    </script>
+</body>
+</html>

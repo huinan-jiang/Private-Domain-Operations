@@ -1,0 +1,24 @@
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.claude/
+.rush/
+
+# User data
+user-data/
+logs/
+*.log
+
+# Generated/temporary
+output/
+temp/
+sample/
+
+# Sensitive
+*-cookie.txt
+schedule.json
+agent.lock
+debug-*.png
+api-logs/

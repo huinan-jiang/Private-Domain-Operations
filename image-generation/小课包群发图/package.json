@@ -1,0 +1,17 @@
+{
+  "name": "image-generator",
+  "version": "1.0.0",
+  "description": "图片自动化生成工作流 - 素材图+Prompt → 魔袋API图生图 → 批量输出",
+  "main": "generate.js",
+  "scripts": {
+    "generate": "node generate.js",
+    "batch": "node batch.js",
+    "list": "node batch.js --list"
+  },
+  "type": "module",
+  "dependencies": {
+    "node-fetch": "^3.3.2",
+    "playwright": "^1.61.1",
+    "sharp": "^0.34.5"
+  }
+}

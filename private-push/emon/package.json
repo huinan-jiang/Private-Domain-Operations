@@ -1,0 +1,21 @@
+{
+  "name": "emon-automation",
+  "version": "1.0.0",
+  "description": "emon 群发任务页面自动化",
+  "main": "emon-mass-task.js",
+  "scripts": {
+    "start": "node emon-mass-task.js",
+    "install-browser": "npx playwright install chromium"
+  },
+  "keywords": [
+    "emon",
+    "playwright",
+    "automation"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "playwright": "^1.58.2",
+    "xlsx": "^0.18.5"
+  }
+}

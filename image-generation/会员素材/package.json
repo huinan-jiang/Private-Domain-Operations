@@ -1,0 +1,13 @@
+{
+  "name": "huiyuan-sucai",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "会员素材生成",
+  "scripts": {
+    "generate": "node generate.js"
+  },
+  "dependencies": {
+    "node-fetch": "^3.3.2",
+    "sharp": "^0.34.5"
+  }
+}

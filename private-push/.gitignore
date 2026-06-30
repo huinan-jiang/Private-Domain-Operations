@@ -1,0 +1,12 @@
+node_modules/
+user-data/
+logs/
+emon/debug-*.png
+emon/api-logs/
+emon/emon-cookie.txt
+deploy/schedule.json
+agent.lock
+__pycache__/
+.DS_Store
+# rush-ai local artifacts — contains credentials, do not commit
+.rush/
