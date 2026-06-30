@@ -289,10 +289,10 @@ LINKS_FILE = os.path.join(PRIVATE_PUSH_DIR, 'data', '链接.xlsx')
 def api_links_get():
     import pandas as pd
     try:
-        xl = pd.ExcelFile(LINKS_FILE)
+        xl = pd.ExcelFile(LINKS_FILE, engine='openpyxl')
         result = {}
         for sheet in xl.sheet_names:
-            df = pd.read_excel(xl, sheet_name=sheet)
+            df = pd.read_excel(xl, sheet_name=sheet, engine='openpyxl')
             result[sheet] = df.fillna('').to_dict('records')
         return jsonify(result)
     except Exception as e:
