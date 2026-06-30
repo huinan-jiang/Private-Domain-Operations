@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>私域推送部署</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding-top: 8vh;
+        }
+        .main { width: 460px; }
+        h1 {
+            font-size: 22px;
+            font-weight: 600;
+            color: #333;
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        /* Cookie 状态 */
+        .cookie-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1.5px solid #e5e5e5;
+        }
+        .cookie-bar .status {
+            font-size: 13px;
+            color: #666;
+        }
+        .cookie-bar .status.ok { color: #16a34a; }
+        .cookie-bar .status.err { color: #dc2626; }
+        .cookie-bar button {
+            padding: 5px 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            color: #666;
+        }
+        .cookie-bar button:hover { border-color: #999; }
+
+        /* Cookie 弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px;
+            width: 500px;
+            max-width: 90vw;
+        }
+        .modal h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #333;
+        }
+        .modal p {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 12px;
+        }
+        .modal textarea {
+            width: 100%;
+            height: 120px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            padding: 12px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            font-size: 11px;
+            resize: vertical;
+            outline: none;
+        }
+        .modal textarea:focus { border-color: #333; }
+        .modal-btns {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+            justify-content: flex-end;
+        }
+        .modal-btns button {
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+        }
+        .modal-btns .cancel { background: #f0f0f0; color: #666; }
+        .modal-btns .save { background: #333; color: #fff; }
+
+        /* 日期行 */
+        .date-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            align-items: center;
+            justify-content: center;
+        }
+        .date-row input {
+            width: 100px;
+            padding: 10px 0;
+            border: none;
+            border-bottom: 2px solid #ddd;
+            background: transparent;
+            font-size: 20px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            text-align: center;
+            letter-spacing: 3px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .date-row input:focus { border-color: #333; }
+        .date-sep { font-size: 18px; color: #999; }
+
+        /* 选项区 */
+        .options {
+            margin-bottom: 20px;
+        }
+        .option-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .chip {
+            padding: 6px 14px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 13px;
+            cursor: pointer;
+            color: #666;
+            transition: all 0.15s;
+            user-select: none;
+        }
+        .chip:hover { border-color: #999; }
+        .chip.active { background: #333; color: #fff; border-color: #333; }
+
+        /* 按钮 */
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+        }
+        .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .btn-primary { background: #333; color: #fff; }
+        .btn-primary:hover:not(:disabled) { background: #111; }
+        .btn-abort {
+            background: none; color: #999; font-size: 14px;
+            margin-top: 12px; display: none;
+        }
+        .btn-abort:hover { color: #e44; }
+
+        /* 日志 */
+        .log-panel {
+            display: none;
+            margin-top: 20px;
+            background: #1a1a2e;
+            border-radius: 8px;
+            padding: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .log-panel div { color: #aaa; }
+        .log-panel div.err { color: #f87171; }
+        .log-panel div.ok { color: #4ade80; }
+        .log-panel div.cmd { color: #60a5fa; }
+
+        /* 状态 */
+        .status-bar {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 14px;
+            color: #666;
+            min-height: 24px;
+        }
+        .status-bar.ok { color: #16a34a; }
+        .status-bar.err { color: #dc2626; }
+
+        /* 定时设置 */
+        .schedule-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1.5px solid #e5e5e5;
+        }
+        .schedule-bar .info { font-size: 13px; color: #666; }
+        .schedule-bar .info.active { color: #16a34a; }
+        .schedule-bar button {
+            padding: 5px 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            color: #666;
+        }
+        .schedule-bar button:hover { border-color: #999; }
+
+        /* 定时弹窗 */
+        .schedule-form { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+        .schedule-form select, .schedule-form input {
+            padding: 8px 10px;
+            border: 1.5px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+        }
+        .schedule-form select:focus, .schedule-form input:focus { border-color: #333; }
+        .schedule-form label { font-size: 13px; color: #666; }
+
+        /* 确认横幅 */
+        .confirm-banner {
+            display: none;
+            background: #fef3c7;
+            border: 1.5px solid #f59e0b;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .confirm-banner.show { display: block; }
+        .confirm-banner p { font-size: 13px; color: #92400e; margin-bottom: 8px; }
+        .confirm-banner button {
+            padding: 6px 16px;
+            border: none;
+            border-radius: 6px;
+            background: #333;
+            color: #fff;
+            font-size: 13px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="main">
+        <h1>私域推送部署</h1>
+
+        <!-- Cookie 状态 -->
+        <div class="cookie-bar">
+            <span class="status {{ 'ok' if cookie_valid else 'err' }}" id="cookieStatus">
+                {{ '已配置' if cookie_valid else '未配置 Cookie' }}
+            </span>
+            <button onclick="openCookieModal()">{{ '更新' if cookie_valid else '粘贴' }} Cookie</button>
+        </div>
+
+        <!-- 定时任务 -->
+        <div class="schedule-bar">
+            <span class="info" id="scheduleInfo">定时未开启</span>
+            <button onclick="openScheduleModal()">设置定时</button>
+        </div>
+
+        <!-- 定时确认横幅 -->
+        <div class="confirm-banner" id="confirmBanner">
+            <p id="confirmText">定时任务即将执行，确认参数后点击开始</p>
+            <button onclick="confirmSchedule()">确认并执行</button>
+        </div>
+
+        <!-- 日期 -->
+        <div class="date-row">
+            <input type="text" id="startDate" value="{{ start_date }}" maxlength="4" placeholder="0707">
+            <span class="date-sep">~</span>
+            <input type="text" id="endDate" value="{{ end_date }}" maxlength="4" placeholder="0713">
+        </div>
+
+        <!-- 选项 -->
+        <div class="options">
+            <div class="option-row">
+                <span class="chip active" data-group="mode" data-val="all" onclick="selectChip(this)">全部</span>
+                <span class="chip" data-group="mode" data-val="小课包" onclick="selectChip(this)">小课包</span>
+                <span class="chip" data-group="mode" data-val="会员" onclick="selectChip(this)">会员</span>
+            </div>
+            <div class="option-row">
+                <span class="chip" data-group="flag" data-val="dacu" onclick="toggleChip(this)">大促模式</span>
+                <span class="chip" data-group="flag" data-val="generate" onclick="toggleChip(this)">生成文案</span>
+            </div>
+        </div>
+
+        <!-- 开始 -->
+        <button class="btn btn-primary" id="btnStart" onclick="start()">开始配置</button>
+        <button class="btn btn-abort" id="btnAbort" onclick="abort()">中止</button>
+
+        <div class="status-bar" id="statusBar"></div>
+        <div class="log-panel" id="logPanel"></div>
+    </div>
+
+    <!-- Cookie 弹窗 -->
+    <div class="modal-overlay" id="cookieModal">
+        <div class="modal">
+            <h3>粘贴 Cookie</h3>
+            <p>从浏览器开发者工具复制 dora.zhenguanyu.com 的 Cookie（Request Headers 中的 Cookie 字段值）</p>
+            <textarea id="cookieInput" placeholder="PERSISTENT=...; SESS=...; SESS_V2=..."></textarea>
+            <div class="modal-btns">
+                <button class="cancel" onclick="closeCookieModal()">取消</button>
+                <button class="save" onclick="saveCookie()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 定时设置弹窗 -->
+    <div class="modal-overlay" id="scheduleModal">
+        <div class="modal">
+            <h3>定时配置</h3>
+            <p>设定每周自动执行时间，执行前 5 分钟会弹出确认，可修改参数</p>
+            <div class="schedule-form">
+                <label>每周</label>
+                <select id="schedWeekday">
+                    <option value="0">周一</option>
+                    <option value="1">周二</option>
+                    <option value="2">周三</option>
+                    <option value="3">周四</option>
+                    <option value="4">周五</option>
+                    <option value="5">周六</option>
+                    <option value="6">周日</option>
+                </select>
+                <input type="time" id="schedTime" value="09:00">
+            </div>
+            <div class="schedule-form">
+                <label>模式</label>
+                <select id="schedMode">
+                    <option value="all">全部</option>
+                    <option value="小课包">小课包</option>
+                    <option value="会员">会员</option>
+                </select>
+                <label style="margin-left:10px">
+                    <input type="checkbox" id="schedDacu"> 大促
+                </label>
+                <label style="margin-left:10px">
+                    <input type="checkbox" id="schedGenerate" checked> 生成文案
+                </label>
+            </div>
+            <div class="modal-btns">
+                <button class="cancel" onclick="closeScheduleModal()">取消</button>
+                <button class="cancel" onclick="disableSchedule()" style="color:#dc2626">关闭定时</button>
+                <button class="save" onclick="saveSchedule()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+
+        // Cookie
+        function openCookieModal() {
+            document.getElementById('cookieModal').classList.add('show');
+            document.getElementById('cookieInput').focus();
+        }
+        function closeCookieModal() {
+            document.getElementById('cookieModal').classList.remove('show');
+        }
+        async function saveCookie() {
+            const cookie = document.getElementById('cookieInput').value.trim();
+            if (!cookie) { alert('请粘贴 cookie 内容'); return; }
+            const res = await fetch('/api/cookie', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({cookie})
+            });
+            const data = await res.json();
+            if (data.ok) {
+                document.getElementById('cookieStatus').textContent = '已配置';
+                document.getElementById('cookieStatus').className = 'status ok';
+                closeCookieModal();
+            } else {
+                alert(data.error || '保存失败');
+            }
+        }
+
+        // 选项
+        function selectChip(el) {
+            const group = el.dataset.group;
+            document.querySelectorAll(`.chip[data-group="${group}"]`).forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+        }
+        function toggleChip(el) {
+            el.classList.toggle('active');
+        }
+
+        function getOptions() {
+            const mode = document.querySelector('.chip[data-group="mode"].active')?.dataset.val || 'all';
+            const dacu = document.querySelector('.chip[data-val="dacu"]').classList.contains('active');
+            const generate = document.querySelector('.chip[data-val="generate"]').classList.contains('active');
+            return { mode, dacu, generate };
+        }
+
+        // 控制
+        function start() {
+            const s = document.getElementById('startDate').value.trim();
+            const e = document.getElementById('endDate').value.trim();
+            if (!s || !e) { alert('请填写日期'); return; }
+
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('btnAbort').style.display = 'block';
+            document.getElementById('logPanel').style.display = 'block';
+            document.getElementById('logPanel').innerHTML = '';
+            setStatus('执行中...', '');
+
+            socket.emit('start', { start_date: s, end_date: e, options: getOptions() });
+        }
+
+        function abort() {
+            socket.emit('abort', {});
+            document.getElementById('btnAbort').style.display = 'none';
+        }
+
+        function setStatus(text, cls) {
+            const el = document.getElementById('statusBar');
+            el.textContent = text;
+            el.className = 'status-bar ' + (cls || '');
+        }
+
+        function appendLog(text, cls) {
+            const panel = document.getElementById('logPanel');
+            const div = document.createElement('div');
+            div.className = cls || '';
+            div.textContent = text;
+            panel.appendChild(div);
+            panel.scrollTop = panel.scrollHeight;
+        }
+
+        function reset() {
+            document.getElementById('btnStart').disabled = false;
+            document.getElementById('btnAbort').style.display = 'none';
+        }
+
+        socket.on('event', (d) => {
+            switch (d.type) {
+                case 'start':
+                    appendLog(d.text, 'cmd');
+                    break;
+                case 'log':
+                    appendLog(d.text);
+                    // 高亮成功/失败行
+                    if (d.text.includes('成功') || d.text.includes('✓') || d.text.includes('done'))
+                        document.getElementById('logPanel').lastChild.className = 'ok';
+                    else if (d.text.includes('失败') || d.text.includes('✗') || d.text.includes('Error'))
+                        document.getElementById('logPanel').lastChild.className = 'err';
+                    break;
+                case 'done':
+                    setStatus('配置完成', 'ok');
+                    reset();
+                    break;
+                case 'fail':
+                    setStatus(d.text, 'err');
+                    appendLog(d.text, 'err');
+                    reset();
+                    break;
+                case 'busy':
+                    setStatus('任务进行中: ' + d.dates, '');
+                    document.getElementById('btnStart').disabled = true;
+                    document.getElementById('btnAbort').style.display = 'block';
+                    break;
+                case 'error':
+                    alert(d.text);
+                    reset();
+                    break;
+                case 'schedule_confirm':
+                    // 定时任务到期，弹出确认
+                    document.getElementById('confirmBanner').classList.add('show');
+                    document.getElementById('confirmText').textContent = d.text + '，确认参数后点击执行';
+                    break;
+            }
+        });
+
+        // ========== 定时 ==========
+        function openScheduleModal() {
+            document.getElementById('scheduleModal').classList.add('show');
+            loadSchedule();
+        }
+        function closeScheduleModal() {
+            document.getElementById('scheduleModal').classList.remove('show');
+        }
+
+        async function loadSchedule() {
+            const res = await fetch('/api/schedule');
+            const data = await res.json();
+            if (data.enabled) {
+                document.getElementById('schedWeekday').value = data.weekday ?? 0;
+                document.getElementById('schedTime').value =
+                    String(data.hour ?? 9).padStart(2,'0') + ':' + String(data.minute ?? 0).padStart(2,'0');
+                document.getElementById('schedMode').value = data.mode || 'all';
+                document.getElementById('schedDacu').checked = data.dacu || false;
+                document.getElementById('schedGenerate').checked = data.generate !== false;
+            }
+            updateScheduleInfo(data);
+        }
+
+        async function saveSchedule() {
+            const time = document.getElementById('schedTime').value.split(':');
+            const payload = {
+                enabled: true,
+                weekday: parseInt(document.getElementById('schedWeekday').value),
+                hour: parseInt(time[0]),
+                minute: parseInt(time[1]),
+                mode: document.getElementById('schedMode').value,
+                dacu: document.getElementById('schedDacu').checked,
+                generate: document.getElementById('schedGenerate').checked,
+            };
+            const res = await fetch('/api/schedule', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.ok) {
+                updateScheduleInfo(payload);
+                closeScheduleModal();
+            }
+        }
+
+        async function disableSchedule() {
+            await fetch('/api/schedule', { method: 'DELETE' });
+            updateScheduleInfo({ enabled: false });
+            closeScheduleModal();
+        }
+
+        function updateScheduleInfo(config) {
+            const el = document.getElementById('scheduleInfo');
+            if (!config || !config.enabled) {
+                el.textContent = '定时未开启';
+                el.className = 'info';
+            } else {
+                const days = ['周一','周二','周三','周四','周五','周六','周日'];
+                const t = String(config.hour ?? 9).padStart(2,'0') + ':' + String(config.minute ?? 0).padStart(2,'0');
+                el.textContent = `每${days[config.weekday ?? 0]} ${t} 自动执行`;
+                el.className = 'info active';
+            }
+        }
+
+        function confirmSchedule() {
+            document.getElementById('confirmBanner').classList.remove('show');
+            socket.emit('schedule_confirm', { options: getOptions() });
+        }
+
+        // 页面加载时获取定时状态
+        loadSchedule();
+    </script>
+</body>
+</html>
