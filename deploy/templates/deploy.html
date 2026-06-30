@@ -158,6 +158,65 @@
         .chip:hover { border-color: #999; }
         .chip.active { background: #333; color: #fff; border-color: #333; }
 
+        /* 步骤说明 */
+        .steps-panel {
+            display: none;
+            margin-bottom: 20px;
+            background: #fff;
+            border-radius: 8px;
+            border: 1.5px solid #e5e5e5;
+            padding: 14px 16px;
+        }
+        .steps-panel.show { display: block; }
+        .steps-panel h4 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .steps-panel ol {
+            padding-left: 18px;
+            margin: 0;
+        }
+        .steps-panel li {
+            font-size: 12px;
+            color: #555;
+            line-height: 1.8;
+        }
+        .steps-panel li .sub {
+            color: #999;
+            font-size: 11px;
+        }
+        .steps-panel .template-section {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #f0f0f0;
+        }
+        .steps-panel .template-section h5 {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 6px;
+        }
+        .steps-panel .template-block {
+            background: #f8f8f8;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            font-size: 11px;
+            color: #444;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-all;
+            margin-bottom: 8px;
+        }
+        .steps-panel .template-label {
+            font-size: 11px;
+            color: #999;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
         /* 按钮 */
         .btn {
             display: block;
@@ -311,6 +370,9 @@
             </div>
         </div>
 
+        <!-- 步骤说明 -->
+        <div class="steps-panel show" id="stepsPanel"></div>
+
         <!-- 开始 -->
         <button class="btn btn-primary" id="btnStart" onclick="start()">开始配置</button>
         <button class="btn btn-abort" id="btnAbort" onclick="abort()">中止</button>
@@ -406,10 +468,113 @@
             const group = el.dataset.group;
             document.querySelectorAll(`.chip[data-group="${group}"]`).forEach(c => c.classList.remove('active'));
             el.classList.add('active');
+            updateStepsPanel();
         }
         function toggleChip(el) {
             el.classList.toggle('active');
+            updateStepsPanel();
         }
+
+        // 步骤说明
+        const STEPS_DATA = {
+            '小课包': {
+                steps: [
+                    '读取石墨文案 <span class="sub">(F/G/H列)</span>',
+                    '验证 Cookie 登录态',
+                    '素材库更新 <span class="sub">(扫描素材目录，有新图则上传)</span>',
+                    '小课包群发 <span class="sub">(每天 19:00，按主题匹配素材卡片)</span>',
+                    '小课包朋友圈 <span class="sub">(每天 19:00，匹配主题排除标签)</span>',
+                    '小课包私信 <span class="sub">(仅周六，体验会员18:00/小课包19:00/纯新用户20:00)</span>',
+                    '发送企微通知',
+                ],
+                templates: [
+                    { label: '群发文案 (G列)', text: '🍄蘑菇百科来啦\n🔬今日科普：xxx知识点\n\n👆点击卡片，0元领取7天会员\n（配小程序卡片素材）' },
+                    { label: '朋友圈文案 (H列)', text: '🍄【主题】百科科普课堂\n今日知识点：xxx\n\n想让孩子边玩边学？\n👆 0元领取7天会员体验' },
+                    { label: '私信文案 (F列，仅周六)', text: '🍄亲爱的家长您好～\n百科小课包【主题】已更新！\n\n本周精选知识点：xxx\n👆点击卡片免费领取' },
+                ]
+            },
+            '会员': {
+                steps: [
+                    '读取石墨文案 <span class="sub">(C/D/E列)</span>',
+                    '验证 Cookie 登录态',
+                    '素材库更新 <span class="sub">(会员群发/私信图片)</span>',
+                    '会员群发 <span class="sub">(每天 12:00，59元续费卡片)</span>',
+                    '会员朋友圈 <span class="sub">(每天 12:00)</span>',
+                    '会员私信 <span class="sub">(仅周二，体验会员12:00/纯新用户13:00/小课包14:00)</span>',
+                    '发送企微通知',
+                ],
+                templates: [
+                    { label: '群发文案 (D列)', text: '📚【类别】百科科普课堂\n今日知识点：xxx\n\n🎁 限时特惠 59元/年\n👆 点击卡片立即续费\n（配59元小程序卡片）' },
+                    { label: '朋友圈文案 (E列)', text: '📚【类别】百科科普课堂\n今日知识点：xxx\n\n📖 每天5分钟，轻松涨知识\n🎁 59元/年 限时续费中' },
+                    { label: '私信文案 (C列，仅周二)', text: '📚亲爱的会员您好～\n本周百科精选已更新！\n\n知识点：xxx\n🎁 续费特惠 59元/年\n👆 点击卡片立即续费' },
+                ]
+            },
+            '会员_dacu': {
+                steps: [
+                    '读取石墨文案 <span class="sub">(C/D/E列)</span>',
+                    '验证 Cookie 登录态',
+                    '素材库更新 <span class="sub">(大促专用素材)</span>',
+                    '会员群发 <span class="sub">(每天 12:00，大促卡片轮转3年/2年/1年卡)</span>',
+                    '会员朋友圈 <span class="sub">(每天 12:00)</span>',
+                    '会员私信 <span class="sub">(仅周二，体验会员12:00/小课包13:00/纯新用户14:00)</span>',
+                    '发送企微通知',
+                ],
+                templates: [
+                    { label: '群发/朋友圈文案 (大促模板)', text: '📚【类别】百科科普课堂\n开头语+知识点\n\nX月周年大促\n👉 3年卡：直省1200，1999 🉐 儿童行李箱&AI词典笔\n{链接}\n🌟陪孩子探秘科学世界' },
+                    { label: '私信文案 (仅周二)', text: '📚【类别】百科科普课堂\n开头语+知识点\n\nX月周年大促\n👉 2年卡：直省500，1699 🉐 儿童行李箱\n{私信链接}\n🌟给孩子最好的成长礼物' },
+                ]
+            },
+        };
+
+        function updateStepsPanel() {
+            const panel = document.getElementById('stepsPanel');
+            const mode = document.querySelector('.chip[data-group="mode"].active')?.dataset.val || 'all';
+            const dacu = document.querySelector('.chip[data-val="dacu"]').classList.contains('active');
+            const generate = document.querySelector('.chip[data-val="generate"]').classList.contains('active');
+
+            let html = '';
+
+            if (mode === 'all') {
+                html += renderModeSteps('小课包', dacu, generate);
+                html += '<div style="height:12px"></div>';
+                html += renderModeSteps('会员', dacu, generate);
+            } else {
+                html += renderModeSteps(mode, dacu, generate);
+            }
+
+            panel.innerHTML = html;
+            panel.classList.add('show');
+        }
+
+        function renderModeSteps(mode, dacu, generate) {
+            let key = mode;
+            if (mode === '会员' && dacu) key = '会员_dacu';
+            const data = STEPS_DATA[key];
+            if (!data) return '';
+
+            let steps = [...data.steps];
+            if (generate) {
+                steps.unshift('生成文案 <span class="sub">(AI生成 + 写入石墨' + (dacu && mode === '会员' ? '，大促模板拼接' : '') + ')</span>');
+            }
+
+            let html = `<h4>${mode}${dacu && mode === '会员' ? '（大促模式）' : ''}</h4>`;
+            html += '<ol>';
+            steps.forEach(s => html += `<li>${s}</li>`);
+            html += '</ol>';
+
+            // 文案模板
+            html += '<div class="template-section"><h5>文案模板参考</h5>';
+            data.templates.forEach(t => {
+                html += `<div class="template-label">${t.label}</div>`;
+                html += `<div class="template-block">${t.text}</div>`;
+            });
+            html += '</div>';
+
+            return html;
+        }
+
+        // 初始化步骤面板
+        updateStepsPanel();
 
         function getOptions() {
             const mode = document.querySelector('.chip[data-group="mode"].active')?.dataset.val || 'all';
