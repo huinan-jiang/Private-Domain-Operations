@@ -1,0 +1,15 @@
+{
+  "name": "poster-generator",
+  "version": "1.0.0",
+  "description": "活动海报图生成 - 参考图+Prompt → 魔袋API(GPT) → 批量输出",
+  "main": "generate.js",
+  "scripts": {
+    "generate": "node generate.js",
+    "list": "node generate.js --list"
+  },
+  "type": "module",
+  "dependencies": {
+    "node-fetch": "^3.3.2",
+    "sharp": "^0.34.5"
+  }
+}

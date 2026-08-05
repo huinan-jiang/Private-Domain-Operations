@@ -16,6 +16,7 @@ An automated workflow system for private domain content distribution, including 
 ├── image-generation/      # AI image generation tools
 │   ├── 小课包群发图/      # Mini-course broadcast images
 │   └── 会员素材/          # Member material images
+│   └── 活动海报图/        # Activity-poster generation and composition
 │
 ├── .env.example           # Environment variables template
 └── README.md
@@ -51,6 +52,7 @@ An automated workflow system for private domain content distribution, including 
 - Template-based composition
 - Batch generation support
 - Multiple output formats (broadcast, moments)
+- Activity-poster generation and long-poster composition
 
 ## Setup
 
