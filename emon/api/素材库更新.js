@@ -126,9 +126,9 @@ function scanXkbMaterials(dateStart, dateEnd) {
     const match = name.match(/^(.+)-(\d{3,4})$/);
     if (!match) continue;
     const fileTheme = match[1];
+    const theme = XKB_GROUP_ALIAS[fileTheme] || fileTheme;
     const dateStr = `0${match[2]}`.slice(-4); // 归一化为4位 mmdd
     if (dateStr < dateStart || dateStr > dateEnd) continue;
-    const theme = XKB_GROUP_ALIAS[fileTheme] || fileTheme;
     tasks.push({
       theme,
       fileTheme,

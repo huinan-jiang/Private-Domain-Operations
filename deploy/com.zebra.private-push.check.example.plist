@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.zebra.private-push.check</string>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/zhaoyingze/Downloads/jhn/私域推送</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>emon/api/部署新课.js</string>
+    <string>--check-window</string>
+    <string>7</string>
+    <string>--notify</string>
+    <string>--auto-sync-task-ids</string>
+  </array>
+
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>10</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/Users/zhaoyingze/Downloads/jhn/私域推送/logs/campaign-check.out.log</string>
+
+  <key>StandardErrorPath</key>
+  <string>/Users/zhaoyingze/Downloads/jhn/私域推送/logs/campaign-check.err.log</string>
+
+  <key>RunAtLoad</key>
+  <false/>
+</dict>
+</plist>

@@ -17,7 +17,7 @@ const path = require('path');
 const fs = require('fs');
 
 // ========== 配置 ==========
-const SHIMO_MANAGER_DIR = '/Users/kanyun/Downloads/开发相关/shimo-manager';
+const SHIMO_MANAGER_DIR = process.env.SHIMO_MANAGER_DIR || '/Users/kanyun/Downloads/开发相关/shimo-manager';
 const SHIMO_SHEET_GUID = 'kyY7v4WpxbRzf6xR';
 const SHIMO_SHEET_NAME = '百科私域推送';
 const SHIMO_START_ROW = 211;

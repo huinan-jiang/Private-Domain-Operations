@@ -117,8 +117,12 @@ function detectTheme(text) {
   }
   if (text.includes('神兽') || text.includes('建筑')) return '建筑里的神兽';
   if (text.includes('伪装') || text.includes('隐身')) return '伪装大师';
-  if (text.includes('有毒') || text.includes('毒物')) return '有毒生物';
-  if (text.includes('四大')) return '四大发明';
+  if (text.includes('有毒') || text.includes('毒物') || text.includes('毒术')) return '有毒生物';
+  if (text.includes('非洲')) return '非洲动物';
+  if (text.includes('极地')) return '极地动物';
+  if (text.includes('长江') || text.includes('黄河')) return '长江黄河';
+  if (text.includes('四大') || text.includes('发明')) return '四大发明';
+  if (text.includes('钱') || text.includes('货币')) return '钱币';
   return null;
 }
 
@@ -140,7 +144,7 @@ function loadXiaokePush(targetDates) {
   console.log(`  目标序列号: ${[...targetSerials.keys()].join(', ')}`);
   console.log(`  目标日期串: ${[...targetDateStrs.keys()].join(', ')}`);
 
-  const range = `A${SHIMO_START_ROW}:H${SHIMO_START_ROW + 100}`;
+  const range = `A${SHIMO_START_ROW}:H${SHIMO_START_ROW + 140}`;
   console.log(`  读取范围: ${range}`);
 
   const data = readShimoSheet(range);

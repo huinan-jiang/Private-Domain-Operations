@@ -1,0 +1,10 @@
+node_modules/
+output/
+temp/
+*.log
+.DS_Store
+
+# 敏感配置（含API key和cookie）
+小课包群发图/config.js
+会员素材/config.js
+活动海报图/config.js

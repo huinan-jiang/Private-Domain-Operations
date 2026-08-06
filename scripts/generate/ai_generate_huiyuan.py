@@ -12,7 +12,7 @@ import random
 import json
 import difflib
 from datetime import datetime, date, timedelta
-from zhipuai import ZhipuAI
+import requests as _requests
 import pandas as pd
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font
@@ -24,6 +24,7 @@ PROGRESS_FILE = os.path.join(BASE_DIR, 'data', '推送进度.json')
 
 WEEKDAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 HISTORY_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'data', '会员知识点历史.json')
+LOCAL_FACT_BANK_FILE = os.path.join(BASE_DIR, 'data', '百科', '会员推送', '会员本地知识点池.json')
 
 def get_next_monday():
     """获取下周一的日期"""
@@ -84,9 +85,103 @@ def save_knowledge_history(history):
     with open(HISTORY_FILE, 'w', encoding='utf-8') as f:
         json.dump(history, f, ensure_ascii=False, indent=2)
 
-# 智谱API配置
+def load_local_fact_bank():
+    """读取本地会员知识点池，用于长周期生成，避免依赖外部AI接口。"""
+    if not os.path.exists(LOCAL_FACT_BANK_FILE):
+        raise FileNotFoundError(f"本地知识点池不存在: {LOCAL_FACT_BANK_FILE}")
+    with open(LOCAL_FACT_BANK_FILE, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    for category in CATEGORIES:
+        if len(data.get(category, [])) < 34:
+            raise ValueError(f"本地知识点池【{category}】不足34条，无法覆盖一年不循环")
+    return data
+
+def get_member_links(dacu=False):
+    mode_row = '大促' if dacu else '常规'
+    df_links = pd.read_excel(LINK_FILE, sheet_name='会员链接')
+    row = df_links[df_links['模式'] == mode_row].iloc[0]
+    return {
+        '私信': row['私信'],
+        '社群': row['群发'],
+        '朋友圈': row['朋友圈'],
+    }
+
+def build_huiyuan_copy(category, knowledge, links, dacu=False, day_idx=0):
+    opening = OPENING_TEXTS[day_idx % len(OPENING_TEXTS)]
+    guide = GUIDE_TEXTS['朋友圈'][day_idx % len(GUIDE_TEXTS['朋友圈'])]
+    intro = f"📚【{category}】百科科普课堂\n{opening}{knowledge.strip()}"
+    if dacu:
+        cta = f"{DACU_LABEL}\n{DACU_OFFERS[day_idx % len(DACU_OFFERS)]}"
+    else:
+        cta = "斑马百科会员首月仅需5️⃣9️⃣元"
+    return {
+        '私信': f"{intro}\n\n{cta}\n{links['私信']}\n{guide}",
+        '社群': f"{intro}\n\n{cta}\n{links['社群']}\n{guide}",
+        '朋友圈': f"{intro}\n\n{cta}\n{links['朋友圈']}\n{guide}",
+    }
+
+def generate_local_bank_content_for_huiyuan(start_date=None, days=365, mixed_year_format=False, start_pos=None):
+    """用本地知识点池生成会员文案。知识点按类别顺序取用，本批次内不重复。"""
+    print("\n" + "="*60)
+    print("🧰 使用本地知识点池生成会员推送文案")
+    print("="*60)
+
+    if start_date is None:
+        start_date = get_next_monday()
+
+    category_list = list(CATEGORIES.keys())
+    total_categories = len(category_list)
+    if start_pos is None:
+        progress = load_progress()
+        start_pos = progress.get('会员位置', 0) % total_categories
+
+    fact_bank = load_local_fact_bank()
+    normal_links = get_member_links(False)
+    dacu_links = get_member_links(True)
+    used_knowledge = set()
+    per_category_index = {category: 0 for category in category_list}
+    results = []
+
+    for day_idx in range(days):
+        push_date = start_date + timedelta(days=day_idx)
+        category = category_list[(start_pos + day_idx) % total_categories]
+        fact_idx = per_category_index[category]
+        facts = fact_bank[category]
+        if fact_idx >= len(facts):
+            raise RuntimeError(f"本地知识点池【{category}】已用尽，无法继续保证不循环")
+        knowledge = facts[fact_idx].strip()
+        per_category_index[category] += 1
+        if knowledge in used_knowledge:
+            raise RuntimeError(f"本批次知识点重复，停止生成: {knowledge}")
+        used_knowledge.add(knowledge)
+
+        use_dacu = mixed_year_format and push_date.year == 2026 and push_date.month == 8
+        links = dacu_links if use_dacu else normal_links
+        copy = build_huiyuan_copy(category, knowledge, links, dacu=use_dacu, day_idx=day_idx)
+        results.append(copy)
+
+    print(f"✓ 推送周期: {start_date:%m/%d} ~ {(start_date + timedelta(days=days-1)):%m/%d}")
+    print(f"✓ 生成行数: {len(results)}，知识点去重: {len(used_knowledge)} 条")
+    print(f"✓ 格式规则: {'8月大促，9月起常规' if mixed_year_format else '统一常规/大促'}")
+    return True, None, results
+
+# 智谱API配置（HTTP 直连，兼容 client.chat.completions.create 接口，免装 zhipuai SDK）
 ZHIPU_API_KEY = "d8c5ab6aadbe46c78d74ac8849fee2e4.tKEySxr3Kq9YLsgi"
-client = ZhipuAI(api_key=ZHIPU_API_KEY)
+
+class _ZhipuClient:
+    def __init__(self, api_key):
+        self.api_key = api_key
+        self.chat = type('_Chat', (), {'completions': self})()
+    def create(self, model, messages, temperature=0.9, top_p=0.9, **kw):
+        r = _requests.post("https://open.bigmodel.cn/api/paas/v4/chat/completions",
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            json={"model": model, "messages": messages, "temperature": temperature, "top_p": top_p},
+            timeout=40)
+        content = r.json()["choices"][0]["message"]["content"]
+        msg = type('_M', (), {'content': content})()
+        return type('_R', (), {'choices': [type('_C', (), {'message': msg})()]})()
+
+client = _ZhipuClient(ZHIPU_API_KEY)
 
 # 11个主题大类及其涵盖的具体方向（主题名称统一为2个字）
 CATEGORIES = {
@@ -135,10 +230,8 @@ def call_zhipu_api(prompt, max_retries=3):
 OPENING_TEXTS = [
     '你知道吗？',
     '你注意过吗？',
-    '你发现了吗？',
     '有个秘密，',
-    '涨知识啦！',
-    '科学小课堂：'
+    '涨知识啦！'
 ]
 
 # 引导语选项（随机选择）
@@ -163,6 +256,14 @@ GUIDE_TEXTS = {
     ]
 }
 
+# ===== 大促点缀（暑期回馈）=====
+DACU_LABEL = "暑期回馈"
+DACU_OFFERS = [
+    "👉 连续包月：送82节专题课",
+    "👉 1年卡：送高清大屏蓝牙手表",
+    "👉 3年卡：送高清大屏蓝牙手表 +露营车",
+]
+
 def fact_check(knowledge, category):
     """用LLM审核知识点的事实准确性，返回 (通过, 原因)"""
     check_prompt = f"""你是一个严谨的科学事实审核专家。请审核以下面向儿童的科普知识是否准确。
@@ -186,10 +287,10 @@ def fact_check(knowledge, category):
 请只输出JSON格式（不要输出其他内容）：
 {{"pass": true或false, "reason": "简短说明原因"}}"""
 
-    # 优先用 glm-4-plus 审核（比生成模型更强）
+    # 审核模型（glm-4-plus 余额不足时用 glm-4-flash 兜底）
     try:
         response = client.chat.completions.create(
-            model="glm-4-plus",
+            model="glm-4-flash",
             messages=[
                 {"role": "system", "content": "你是一个严谨的科学事实审核专家。只输出JSON。"},
                 {"role": "user", "content": check_prompt}
@@ -304,31 +405,33 @@ def format_with_line_breaks(content):
 
     return content.strip()
 
-def generate_ai_content_for_huiyuan(start_date=None, days=7):
+def generate_ai_content_for_huiyuan(start_date=None, days=7, dacu=False, strict=False, max_attempts=None):
     """使用AI生成会员推送文案（支持指定起始日期和天数）
 
     Args:
         start_date: 起始日期(date对象)，默认为下周一
         days: 生成天数，默认7天
+        dacu: 大促模式。True=用大促会员链接+"暑期回馈"点缀；False=常规59元
+        strict: True=任一天生成失败就停止，不输出占位文案
+        max_attempts: 每个知识点生成/审核最大尝试次数
     """
     print("\n" + "="*60)
-    print("🤖 使用AI生成会员推送文案")
+    print(f"🤖 使用AI生成会员推送文案{'（大促模式）' if dacu else ''}")
     print("="*60)
 
-    # 读取链接配置
+    # 读取会员链接（会员链接 sheet：模式=常规/大促，列=私信/群发/朋友圈）
     try:
-        df_links = pd.read_excel(LINK_FILE)
-        print(f"✓ 读取链接文件: {len(df_links)} 个主题")
+        mode_row = '大促' if dacu else '常规'
+        df_links = pd.read_excel(LINK_FILE, sheet_name='会员链接')
+        row = df_links[df_links['模式'] == mode_row].iloc[0]
+        sixin_link = row['私信']
+        shequn_link = row['群发']
+        pyq_link = row['朋友圈']
     except Exception as e:
-        print(f"❌ 读取链接文件失败: {e}")
+        print(f"❌ 读取会员链接失败: {e}")
         return False, None, []
 
-    # 获取链接（每个渠道只有一个链接，所有主题共用）
-    sixin_link = df_links['百科会员私信链接'].iloc[0]
-    shequn_link = df_links['百科会员群发链接'].iloc[0]
-    pyq_link = df_links['百科会员朋友圈链接'].iloc[0]
-
-    print(f"✓ 链接读取完成:")
+    print(f"✓ 链接读取完成（{mode_row}）:")
     print(f"   私信链接: {sixin_link}")
     print(f"   社群链接: {shequn_link}")
     print(f"   朋友圈链接: {pyq_link}")
@@ -357,6 +460,7 @@ def generate_ai_content_for_huiyuan(start_date=None, days=7):
 
     # 为每天生成文案
     results = []
+    batch_knowledge = set()
     for day_idx in range(days):
         category = week_categories[day_idx]
         related_topics = CATEGORIES[category]
@@ -368,9 +472,20 @@ def generate_ai_content_for_huiyuan(start_date=None, days=7):
         # 获取该大类的历史知识点
         used = knowledge_history.get(category, [])
 
-        knowledge = generate_one_row_content(category, related_topics, day_idx, push_date, used_knowledge=used)
+        attempts = max_attempts or (8 if strict else 3)
+        knowledge = generate_one_row_content(
+            category,
+            related_topics,
+            day_idx,
+            push_date,
+            used_knowledge=used,
+            max_attempts=attempts,
+        )
+        if knowledge and knowledge in batch_knowledge:
+            raise RuntimeError(f"本批次知识点重复，停止生成: {knowledge}")
 
         if knowledge:
+            batch_knowledge.add(knowledge)
             # 记录到历史
             if category not in knowledge_history:
                 knowledge_history[category] = []
@@ -382,12 +497,21 @@ def generate_ai_content_for_huiyuan(start_date=None, days=7):
             guide_type = random.choice(['私信', '社群', '朋友圈'])
             guide = random.choice(GUIDE_TEXTS[guide_type])
 
-            sixin = f"{intro}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{sixin_link}\n{guide}"
-            shequn = f"{intro}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{shequn_link}\n{guide}"
-            pyq = f"{intro}\n\n斑马百科会员首月仅需5️⃣9️⃣元\n{pyq_link}\n{guide}"
+            if dacu:
+                # 大促点缀：暑期回馈 + 优惠行（三档轮换）
+                offer = DACU_OFFERS[day_idx % len(DACU_OFFERS)]
+                cta = f"{DACU_LABEL}\n{offer}"
+            else:
+                cta = "斑马百科会员首月仅需5️⃣9️⃣元"
+
+            sixin = f"{intro}\n\n{cta}\n{sixin_link}\n{guide}"
+            shequn = f"{intro}\n\n{cta}\n{shequn_link}\n{guide}"
+            pyq = f"{intro}\n\n{cta}\n{pyq_link}\n{guide}"
 
             print(f"  ✅ 成功")
         else:
+            if strict:
+                raise RuntimeError(f"{push_date:%m/%d}【{category}】生成失败，严格模式停止")
             print(f"  ⚠️  生成失败，使用备用方案")
             sixin = f"[AI生成失败，请手动编写【{category}】类别私信文案]"
             shequn = f"[AI生成失败，请手动编写【{category}】类别社群文案]"
@@ -464,10 +588,18 @@ def generate_ai_content_for_huiyuan(start_date=None, days=7):
     return True, versioned_file, results
 
 if __name__ == "__main__":
-    import argparse
+    import argparse, subprocess
     parser = argparse.ArgumentParser()
     parser.add_argument('--start', help='起始日期 MMDD，如 0407')
     parser.add_argument('--days', type=int, default=7, help='生成天数，默认7')
+    parser.add_argument('--dacu', action='store_true', help='大促模式(暑期回馈+大促会员链接)')
+    parser.add_argument('--strict', action='store_true', help='严格模式：任一天生成失败或重复就停止，不写占位文案')
+    parser.add_argument('--max-attempts', type=int, help='每个知识点最大生成/审核尝试次数；严格模式默认8')
+    parser.add_argument('--local-bank', action='store_true', help='使用本地知识点池生成，不调用AI接口')
+    parser.add_argument('--mixed-year-format', action='store_true', help='8月沿用7月大促格式，9月起使用常规59元格式')
+    parser.add_argument('--start-pos', type=int, help='会员主题大类起始位置；不传则读取推送进度')
+    parser.add_argument('--write-shimo', action='store_true', help='生成后只写石墨会员列 C/D/E（私信仅周二），不碰小课包')
+    parser.add_argument('--shimo-dir', default=os.environ.get('SHIMO_MANAGER_DIR', '/Users/kanyun/Downloads/开发相关/shimo-manager'))
     args = parser.parse_args()
 
     start_date = None
@@ -476,5 +608,59 @@ if __name__ == "__main__":
         day = int(args.start[2:])
         start_date = date(date.today().year, month, day)
 
-    success, _, _ = generate_ai_content_for_huiyuan(start_date=start_date, days=args.days)
-    sys.exit(0 if success else 1)
+    if args.local_bank:
+        success, _, results = generate_local_bank_content_for_huiyuan(
+            start_date=start_date,
+            days=args.days,
+            mixed_year_format=args.mixed_year_format,
+            start_pos=args.start_pos,
+        )
+    else:
+        success, _, results = generate_ai_content_for_huiyuan(
+            start_date=start_date,
+            days=args.days,
+            dacu=args.dacu,
+            strict=args.strict or args.write_shimo,
+            max_attempts=args.max_attempts,
+        )
+    if not success:
+        sys.exit(1)
+
+    if args.write_shimo and start_date and results:
+        # 只写会员列 C/D/E；行号锚点：2026-04-07 = 第226行
+        SHEET_GUID = 'kyY7v4WpxbRzf6xR'
+        SHEET_NAME = '百科私域推送'
+        ANCHOR_DATE = date(2026, 4, 7); ANCHOR_ROW = 226
+        print("\n" + "="*60)
+        print("  写入石墨（仅会员 C/D/E 列）")
+        print("="*60)
+        write_rows = []
+        for i, r in enumerate(results):
+            d = start_date + timedelta(days=i)
+            wd = d.weekday()
+            write_rows.append([
+                f"{d.month:02d}-{d.day:02d}",
+                WEEKDAY_NAMES[wd],
+                r['私信'] if wd == 1 else '',
+                r['社群'],
+                r['朋友圈'],
+            ])
+
+        batch_size = 30
+        for start_idx in range(0, len(write_rows), batch_size):
+            batch = write_rows[start_idx:start_idx + batch_size]
+            d1 = start_date + timedelta(days=start_idx)
+            d2 = start_date + timedelta(days=start_idx + len(batch) - 1)
+            row1 = ANCHOR_ROW + (d1 - ANCHOR_DATE).days
+            row2 = ANCHOR_ROW + (d2 - ANCHOR_DATE).days
+            rng = f"{SHEET_NAME}!A{row1}:E{row2}"
+            vals = json.dumps(batch, ensure_ascii=False)
+            proc = subprocess.run(['bash', 'scripts/write-sheet-values.sh', SHEET_GUID, rng, vals],
+                                  cwd=args.shimo_dir, capture_output=True, text=True, timeout=90)
+            ok = proc.returncode == 0
+            tail = (proc.stderr or proc.stdout).strip().split('\n')[-1][:120] if not ok else ''
+            print(f"  {d1:%m-%d}~{d2:%m-%d} A{row1}:E{row2}: {'✓OK' if ok else '✗FAIL '+tail}")
+            if not ok:
+                sys.exit(1)
+
+    sys.exit(0)

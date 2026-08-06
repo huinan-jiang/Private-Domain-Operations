@@ -10,3 +10,20 @@ __pycache__/
 .DS_Store
 # rush-ai local artifacts — contains credentials, do not commit
 .rush/
+
+# local handoff/export artifacts
+backups/
+交接包_*/
+交接包_*
+*.tar.gz
+*.tar.gz.sha256
+
+# generated images / local image generation credentials
+图片生成/**/node_modules/
+图片生成/**/output/
+图片生成/**/temp/
+图片生成/**/config.js
+图片生成/**/.claude/
+
+# local generated package folders
+交接包_私域推送自动化_*/

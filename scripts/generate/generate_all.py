@@ -166,6 +166,39 @@ def write_copy_to_shimo(xiaoke_results, huiyuan_results, start_date):
     return success_count == days
 
 
+def write_xiaoke_to_shimo(xiaoke_results, start_date, batch_size=31):
+    """仅更新小课包 F/G/H 三列，避免改动已排好的会员文案。"""
+    days = len(xiaoke_results)
+    row_map = find_target_rows(start_date, days)
+    if not row_map:
+        return False
+
+    success_count = 0
+    for first in range(0, days, batch_size):
+        last = min(first + batch_size, days)
+        rows = []
+        for day_idx in range(first, last):
+            weekday = (start_date + timedelta(days=day_idx)).weekday()
+            xiaoke = xiaoke_results[day_idx]
+            rows.append([
+                xiaoke.get('私信', '') if weekday == 5 else '',
+                xiaoke.get('社群', ''),
+                xiaoke.get('朋友圈', ''),
+            ])
+
+        start_row = row_map[first]
+        end_row = row_map[last - 1]
+        range_str = f'{SHIMO_SHEET_NAME}!F{start_row}:H{end_row}'
+        if shimo_write(SHIMO_SHEET_GUID, range_str, rows):
+            success_count += last - first
+            print(f'  行 {start_row}~{end_row}: OK')
+        else:
+            print(f'  行 {start_row}~{end_row}: 写入失败')
+
+    print(f'小课包写入完成: {success_count}/{days} 天')
+    return success_count == days
+
+
 def parse_date(s):
     """解析 MMDD 格式日期"""
     month = int(s[:2])

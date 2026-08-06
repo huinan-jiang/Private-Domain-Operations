@@ -34,7 +34,7 @@ const crypto = require('crypto');
 const http = require('https');
 
 // ========== 配置 ==========
-const SHIMO_MANAGER_DIR = '/Users/kanyun/Downloads/开发相关/shimo-manager';
+const SHIMO_MANAGER_DIR = process.env.SHIMO_MANAGER_DIR || '/Users/kanyun/Downloads/开发相关/shimo-manager';
 const SHIMO_SHEET_GUID = 'kyY7v4WpxbRzf6xR';
 const SHIMO_SHEET_NAME = '百科私域推送';
 const SHIMO_START_ROW = 211;
@@ -45,7 +45,7 @@ const MATERIAL_DIR_HY_PYQ = path.join(__dirname, '..', '素材', '朋友圈');
 const API_BASE = 'https://dora.zhenguanyu.com/dora-emon-flow-pool-console/api';
 const UPLOAD_URL = 'https://dora.zhenguanyu.com/dora-gallery/api/uploads/repeat';
 const BIZ_ID = 2;
-const WEBHOOK_URL = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=0f3dff2c-a8fb-4056-b112-0b1d89812dc8';
+const WEBHOOK_URL = process.env.CAMPAIGN_WEBHOOK_URL || '';
 
 // 小课包14个主题
 const KNOWN_THEMES = [
@@ -97,12 +97,39 @@ const HY_SIXIN_HOURS = {
 const TAG_ID_HUIYUAN = 163;
 const TAG_ID_DACU = 149;
 
+// 所有常规任务都固定复用 0803 周的同产品、同渠道模板，严禁回退到最新任务。
+// 大促是独立活动形态，不与常规模板混用。
+const TEMPLATE_WEEK = '0803';
+
+function isTemplateFrom0803(task, predicate) {
+  return task?.name?.startsWith(TEMPLATE_WEEK) && predicate(task);
+}
+
+async function find0803Template({ endpoint, predicate, label }) {
+  const listRes = await apiPost(endpoint, {
+    name: TEMPLATE_WEEK,
+    creator: 'jianghuinanbj',
+    bizId: BIZ_ID,
+    page: 0,
+    pageSize: 100,
+  });
+  const task = (listRes.data?.list || []).find(candidate => isTemplateFrom0803(candidate, predicate));
+  if (!task) {
+    console.log(`  [ERROR] 未找到 0803 周${label}模板；已停止该渠道，不能回退复制最近任务。`);
+    return null;
+  }
+  console.log(`  固定模板: ${task.name} (${task.taskId})`);
+  return task;
+}
+
 // ========== 参数解析 ==========
 const rawArgs = process.argv.slice(2);
 let MODE = 'all'; // all / 小课包 / 会员
 let DACU_MODE = false;
 let GENERATE_MODE = false;
 let FORMAT_PROMPT = '';
+let FORCE_CREATE = false;
+const CHANNELS = new Set(); // 渠道级筛选：群发/朋友圈/私信，空=全部
 const dateArgs = [];
 
 for (let i = 0; i < rawArgs.length; i++) {
@@ -111,6 +138,10 @@ for (let i = 0; i < rawArgs.length; i++) {
   else if (a === '--会员') MODE = '会员';
   else if (a === '--dacu') DACU_MODE = true;
   else if (a === '--generate') GENERATE_MODE = true;
+  else if (a === '--force-create') FORCE_CREATE = true;
+  else if (a === '--群发' || a === '--qunfa') CHANNELS.add('群发');
+  else if (a === '--朋友圈' || a === '--pyq') CHANNELS.add('朋友圈');
+  else if (a === '--私信' || a === '--sixin') CHANNELS.add('私信');
   else if (a === '--format-prompt' && rawArgs[i + 1]) { FORMAT_PROMPT = rawArgs[++i]; }
   else if (a === '--format-file' && rawArgs[i + 1]) {
     const fp = rawArgs[++i];
@@ -119,6 +150,7 @@ for (let i = 0; i < rawArgs.length; i++) {
   }
   else dateArgs.push(a);
 }
+if (CHANNELS.size === 0) { ['群发', '朋友圈', '私信'].forEach(c => CHANNELS.add(c)); }
 
 if (dateArgs.length === 0) {
   console.log(`用法: node 配置推送.js <起始日期> [结束日期] [选项]
@@ -127,7 +159,9 @@ if (dateArgs.length === 0) {
   --小课包              只配小课包
   --会员                只配会员
   --dacu                会员用大促模式
+  --群发 / --朋友圈 / --私信   只配指定渠道（可组合，默认全部）
   --generate            先生成文案再配置（调用 generate_all.py）
+  --force-create        内部参数：跳过同名任务检查，谨慎使用
   --format-prompt "..."  格式调整提示词（配合 --generate 使用）
   --format-file path    从文件读取格式提示词
 
@@ -237,6 +271,8 @@ function loadCookie() {
 }
 
 const COOKIE = loadCookie();
+// 纯 HTTP 版节流垫片：替代重构前遗留的浏览器 page 对象
+const _page = { waitForTimeout: (ms) => new Promise(r => setTimeout(r, ms)) };
 
 // ========== API 封装（纯 Node HTTP，不需要浏览器）==========
 function httpRequest(url, options = {}) {
@@ -295,6 +331,7 @@ async function apiPut(url, body) {
 
 // 去重检查：搜索是否已存在同名任务
 async function taskExists(taskName, type = 'broadcast') {
+  if (FORCE_CREATE) return false;
   const url = type === 'broadcast' ? `${API_BASE}/broadcast/task/list` : `${API_BASE}/sns/task/list`;
   const res = await apiPost(url, { name: taskName, creator: 'jianghuinanbj', bizId: BIZ_ID, page: 0, pageSize: 5 });
   const list = res.data?.list || [];
@@ -411,14 +448,13 @@ async function runXkbQunfa(textsMap) {
     }
   }
 
-  // 获取模板
-  const listRes = await apiPost(`${API_BASE}/broadcast/task/list`, {
-    name: '群发', creator: 'jianghuinanbj', bizId: BIZ_ID, page: 0, pageSize: 50,
+  // 固定从 0803 周的小课包群发复制，不按接口返回顺序选“最近任务”。
+  const templateTask = await find0803Template({
+    endpoint: `${API_BASE}/broadcast/task/list`,
+    label: '小课包群发',
+    predicate: t => t.name.includes('群发') && !t.name.includes('会员') && !t.name.includes('大促'),
   });
-  const templateTask = (listRes.data?.list || []).find(t =>
-    t.name.includes('群发') && !t.name.includes('会员') && !t.name.includes('大促') && t.status === 4
-  );
-  if (!templateTask) { console.log('  [ERROR] 未找到小课包群发模板'); return 0; }
+  if (!templateTask) return 0;
 
   const detail = (await apiGet(`${API_BASE}/broadcast/task/detail?taskId=${templateTask.taskId}`)).data;
   const senderIds = ((await apiGet(`${API_BASE}/broadcast/task/sender?taskId=${templateTask.taskId}`)).data || []).map(s => s.remoteId);
@@ -468,14 +504,13 @@ async function runXkbPyq(textsMap) {
   console.log('  小课包朋友圈');
   console.log(`${'━'.repeat(50)}`);
 
-  // 获取模板
-  const listRes = await apiPost(`${API_BASE}/sns/task/list`, {
-    name: '百科朋友圈', creator: 'jianghuinanbj', bizId: BIZ_ID, page: 0, pageSize: 50,
+  // 固定从 0803 周的小课包朋友圈复制。
+  const templateTask = await find0803Template({
+    endpoint: `${API_BASE}/sns/task/list`,
+    label: '小课包朋友圈',
+    predicate: t => !t.name.includes('会员') && KNOWN_THEMES.some(theme => t.name.includes(theme)),
   });
-  const templateTask = (listRes.data?.list || []).find(t =>
-    !t.name.includes('会员') && KNOWN_THEMES.some(theme => t.name.includes(theme))
-  );
-  if (!templateTask) { console.log('  [ERROR] 未找到小课包朋友圈模板'); return 0; }
+  if (!templateTask) return 0;
 
   const detail = (await apiGet(`${API_BASE}/sns/task/detail?bizId=${BIZ_ID}&taskId=${templateTask.taskId}`)).data;
   const senderIds = ((await apiGet(`${API_BASE}/sns/task/sender?bizId=${BIZ_ID}&taskId=${templateTask.taskId}`)).data || []).map(s => String(s.remoteId));
@@ -571,14 +606,13 @@ async function runXkbSixin(textsMap) {
     }
   }
 
-  // 获取模板
-  const listRes = await apiPost(`${API_BASE}/broadcast/task/list`, {
-    name: '私信', creator: 'jianghuinanbj', bizId: BIZ_ID, page: 0, pageSize: 50,
+  // 固定从 0803 周的小课包私信复制。
+  const templateTask = await find0803Template({
+    endpoint: `${API_BASE}/broadcast/task/list`,
+    label: '小课包私信',
+    predicate: t => t.name.includes('私信') && !t.name.includes('连续包月') && !t.name.includes('大促'),
   });
-  const templateTask = (listRes.data?.list || []).find(t =>
-    t.name.includes('私信') && !t.name.includes('连续包月') && !t.name.includes('大促')
-  );
-  if (!templateTask) { console.log('  [ERROR] 未找到小课包私信模板'); return 0; }
+  if (!templateTask) return 0;
 
   const detail = (await apiGet(`${API_BASE}/broadcast/task/detail?taskId=${templateTask.taskId}`)).data;
   const senderIds = ((await apiGet(`${API_BASE}/broadcast/task/sender?taskId=${templateTask.taskId}`)).data || []).map(s => s.remoteId);
@@ -647,15 +681,17 @@ async function runHyQunfa(textsMap) {
   console.log(`  会员群发${DACU_MODE ? ' (大促)' : ''}`);
   console.log(`${'━'.repeat(50)}`);
 
-  // 获取模板
-  const searchName = DACU_MODE ? '大促会员百科群发' : '会员百科群发';
-  const listRes = await apiPost(`${API_BASE}/broadcast/task/list`, {
-    name: searchName, creator: 'jianghuinanbj', bizId: BIZ_ID, page: 0, pageSize: 50,
+  // 常规会员群发固定从 0803 复制；大促没有该周模板时必须显式补模板。
+  if (DACU_MODE) {
+    console.log('  [ERROR] 大促会员群发没有 0803 常规模板，已停止；请先指定并补建大促模板。');
+    return 0;
+  }
+  const templateTask = await find0803Template({
+    endpoint: `${API_BASE}/broadcast/task/list`,
+    label: '会员群发',
+    predicate: t => t.name.includes('会员百科群发') && !t.name.includes('大促'),
   });
-  const templateTask = (listRes.data?.list || []).find(t =>
-    DACU_MODE ? t.name.includes('大促') : !t.name.includes('大促')
-  );
-  if (!templateTask) { console.log('  [ERROR] 未找到会员群发模板'); return 0; }
+  if (!templateTask) return 0;
 
   const detail = (await apiGet(`${API_BASE}/broadcast/task/detail?taskId=${templateTask.taskId}`)).data;
   const senderIds = ((await apiGet(`${API_BASE}/broadcast/task/sender?taskId=${templateTask.taskId}`)).data || []).map(s => s.remoteId);
@@ -718,12 +754,13 @@ async function runHyPyq(textsMap) {
   console.log('  会员朋友圈');
   console.log(`${'━'.repeat(50)}`);
 
-  // 获取模板
-  const listRes = await apiPost(`${API_BASE}/sns/task/list`, {
-    name: '会员百科朋友圈', creator: 'jianghuinanbj', bizId: BIZ_ID, page: 0, pageSize: 10,
+  // 固定从 0803 周的会员朋友圈复制。
+  const templateTask = await find0803Template({
+    endpoint: `${API_BASE}/sns/task/list`,
+    label: '会员朋友圈',
+    predicate: t => t.name.includes('会员百科朋友圈') && !t.name.includes('大促'),
   });
-  const templateTask = (listRes.data?.list || [])[0];
-  if (!templateTask) { console.log('  [ERROR] 未找到会员朋友圈模板'); return 0; }
+  if (!templateTask) return 0;
 
   const detail = (await apiGet(`${API_BASE}/sns/task/detail?bizId=${BIZ_ID}&taskId=${templateTask.taskId}`)).data;
   const senderIds = ((await apiGet(`${API_BASE}/sns/task/sender?bizId=${BIZ_ID}&taskId=${templateTask.taskId}`)).data || []).map(s => String(s.remoteId));
@@ -792,21 +829,21 @@ async function runHySixin(textsMap) {
   console.log(`${'━'.repeat(50)}`);
   if (TUESDAYS.length === 0) { console.log('  无周二，跳过'); return 0; }
 
-  // 搜索模板（连续包月）
-  const listRes = await apiPost(`${API_BASE}/broadcast/task/list`, {
-    name: '连续包月', creator: 'jianghuinanbj', bizId: BIZ_ID, page: 0, pageSize: 50,
-  });
-  const allTasks = listRes.data?.list || [];
-  // 找最近一组作为模板
-  const datePattern = /^(\d{4})/;
-  let maxDate = '';
-  for (const t of allTasks) {
-    const m = t.name.match(datePattern);
-    if (m && m[1] > maxDate && !TUESDAYS.includes(m[1])) maxDate = m[1];
+  if (DACU_MODE) {
+    console.log('  [ERROR] 大促会员私信没有 0803 常规模板，已停止；请先指定并补建大促模板。');
+    return 0;
   }
-  const templateTasks = allTasks.filter(t => t.name.startsWith(maxDate));
-  if (templateTasks.length === 0) { console.log('  [ERROR] 未找到会员私信模板'); return 0; }
-  console.log(`  模板: ${maxDate} (${templateTasks.length}条)`);
+  const listRes = await apiPost(`${API_BASE}/broadcast/task/list`, {
+    name: TEMPLATE_WEEK, creator: 'jianghuinanbj', bizId: BIZ_ID, page: 0, pageSize: 100,
+  });
+  const templateTasks = (listRes.data?.list || []).filter(t =>
+    isTemplateFrom0803(t, candidate => candidate.name.includes('私信') && candidate.name.includes('会员') && !candidate.name.includes('大促'))
+  );
+  if (templateTasks.length === 0) {
+    console.log('  [ERROR] 未找到 0803 周会员私信模板；已停止该渠道，不能回退复制最近任务。');
+    return 0;
+  }
+  console.log(`  固定模板: 0803 (${templateTasks.length}条)`);
 
   // 获取素材
   const tagId = DACU_MODE ? TAG_ID_DACU : TAG_ID_HUIYUAN;
@@ -911,7 +948,6 @@ async function runUpdateMaterials(textsMap) {
         const remarkPrefix = REMARK_ALIAS[fileTheme] || fileTheme;
         const suffix = REMARK_SUFFIX_MAP[fileTheme] || '-百科社群';
         const remarkName = `${remarkPrefix}${suffix}`;
-
         // 找tag
         const themeTag = allTags.find(t => t.tagName === fileTheme || t.tagName === (REMARK_ALIAS[fileTheme] || fileTheme));
         if (!themeTag) continue;
@@ -1288,22 +1324,22 @@ function runGenerate() {
   }
   console.log(`  已登录: ${user.data.name}\n`);
 
-  // 素材库更新（在创建任务前）
-  await runUpdateMaterials(textsMap);
+  // 素材库更新（在创建任务前）；仅群发/私信需要素材卡片，朋友圈自带上传
+  if (CHANNELS.has('群发') || CHANNELS.has('私信')) await runUpdateMaterials(textsMap);
 
   // 执行各模块
   const results = {};
 
   if (MODE === 'all' || MODE === '小课包') {
-    results['小课包群发'] = await runXkbQunfa(textsMap);
-    results['小课包朋友圈'] = await runXkbPyq(textsMap);
-    results['小课包私信'] = await runXkbSixin(textsMap);
+    if (CHANNELS.has('群发')) results['小课包群发'] = await runXkbQunfa(textsMap);
+    if (CHANNELS.has('朋友圈')) results['小课包朋友圈'] = await runXkbPyq(textsMap);
+    if (CHANNELS.has('私信')) results['小课包私信'] = await runXkbSixin(textsMap);
   }
 
   if (MODE === 'all' || MODE === '会员') {
-    results['会员群发'] = await runHyQunfa(textsMap);
-    results['会员朋友圈'] = await runHyPyq(textsMap);
-    results['会员私信'] = await runHySixin(textsMap);
+    if (CHANNELS.has('群发')) results['会员群发'] = await runHyQunfa(textsMap);
+    if (CHANNELS.has('朋友圈')) results['会员朋友圈'] = await runHyPyq(textsMap);
+    if (CHANNELS.has('私信')) results['会员私信'] = await runHySixin(textsMap);
   }
 
   // 汇总

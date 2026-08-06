@@ -134,6 +134,11 @@ THEME_MATERIALS = {
             "E1石窟与彩塑：敦煌和丝绸之路的关系、莫高窟修建过程、经典彩塑/制作步骤/风格变化｜"
             "E2壁画与文献：莫高窟壁画内容、飞天壁画赏析、藏经洞古代文献、还原古代敦煌生活｜"
             "专家：张春生（敦煌博物馆副馆长）、杨溪亭（少儿课程策划/资深科普讲师）",
+    "丝绸之路": "课程：斑马百科·丝绸之路｜认识古代中国与世界交流的重要通道｜"
+            "E1认识陆上丝绸之路：了解陆上丝绸之路的开启过程和商品贸易｜"
+            "E2海上丝绸之路：认识促进海上丝路繁荣的造船与航海技术｜"
+            "核心内容：丝绸之路传播商品、技术与文化，连接中国和世界｜"
+            "课程目标：认识文明间沟通交流的重要性，理解古代中国与世界的联系｜",
     "钱币": "课程：百科Mini·钱币｜培养孩子对钱的基本认知｜30+钱币科普知识点，16道趣味互动练习，涵盖17种货币｜"
             "E1海贝与金银币：钱币产生背景、一般等价物概念、海贝优点、最早的金银币｜"
             "E2铜钱与纸币：铜钱产生背景、秦半两/五铢钱、最早纸币的背景和特点｜"
@@ -151,7 +156,40 @@ THEME_MATERIALS = {
             "E1黄河：基本地理信息、上中下游自然生态特点及影响、黄河流域历史人文成就｜"
             "E2长江：上游和中下游自然生态特点及影响、长江流域历史人文成就｜"
             "专家：白莹羲（中国地震局地质研究所构造地质学博士）、汤胜（科普童书作者）、祝颖婷（科普童书作者）",
+    "国宝动物": "课程：斑马百科Mini·国宝动物｜认识8种生活在森林、高原、江河和湿地中的代表性国宝动物｜"
+            "E1森林与高原：川金丝猴、莽山原矛头蝮、雪豹、黑颈鹤｜"
+            "E2江河与湿地：大熊猫、朱鹮、扬子鳄、中华鲟｜"
+            "内容包括动物的外形、习性、本领、栖息环境及相关文化含义。",
 }
+
+# 本地事实文案：在审核服务不可用时，仍只使用课程素材里已确认的内容。
+LOCAL_THEME_COPY = {
+    "蘑菇": ("🍄 0.1元小课包｜奇异的蘑菇", ["认识蘑菇和菌丝体的关系", "看看孢子怎样帮助菌类繁殖", "学会分辨食用菌与毒蘑菇的误区"]),
+    "火星": ("🚀 0.1元小课包｜探秘火星", ["看看奥林帕斯山和水手峡谷", "认识火星自转带来的昼夜", "观察火星稀薄的大气"]),
+    "月球": ("🌙 0.1元小课包｜月球大发现", ["认识月海和环形山", "看看月相为什么会变化", "发现月球与地球潮汐的联系"]),
+    "钟表": ("⏰ 0.1元小课包｜钟表里的计时智慧", ["从日晷认识古人的计时方法", "看看铜漏怎样记录时间", "了解机械钟表里的小结构"]),
+    "建筑里的神兽": ("🏯 0.1元小课包｜建筑里的神兽", ["认识屋顶走兽和鸱吻", "看看门前庭院里的神兽", "发现古建筑装饰里的寓意"]),
+    "有毒生物": ("🦎 0.1元小课包｜有毒生物的本领", ["看看动物怎样利用毒素生存", "认识毒素用于捕猎和防御的不同方式", "发现植物和动物的独特防身术"]),
+    "伪装大师": ("🦉 0.1元小课包｜自然隐身术", ["看看动植物怎样融入环境", "认识颜色和形态带来的伪装", "发现伪装如何帮助它们生存"]),
+    "非洲动物": ("🦁 0.1元小课包｜非洲动物王国", ["走进稀树草原、沙漠和雨林", "看看斑马和长颈鹿怎样适应环境", "认识非洲不同生态系统里的动物"]),
+    "故宫": ("🏮 0.1元小课包｜走进故宫", ["认识故宫里的典礼和政务场所", "看看皇子过去在哪里读书", "发现皇家园林与戏楼的故事"]),
+    "敦煌": ("🎨 0.1元小课包｜敦煌的千年画卷", ["认识莫高窟的彩塑和壁画", "看看飞天形象从哪里来", "发现藏经洞留下的古代文献"]),
+    "丝绸之路": ("🌏 0.1元小课包｜穿越丝绸之路", ["认识陆上丝路怎样开启", "看看商品、技术和文化怎样交流", "发现古代中国和世界的联系"]),
+    "钱币": ("💰 0.1元小课包｜钱币从哪儿来", ["从海贝认识早期货币", "看看铜钱和纸币怎样发展", "理解交易为什么需要钱币"]),
+    "四大发明": ("📜 0.1元小课包｜四大发明真厉害", ["认识造纸术和印刷术的故事", "看看指南针怎样帮助辨别方向", "发现火药背后的技术发展"]),
+    "极地动物": ("🐧 0.1元小课包｜极地动物大冒险", ["分清北极和南极的不同", "认识企鹅和北极熊的生活环境", "看看极地动物怎样适应寒冷"]),
+    "长江黄河": ("🏞️ 0.1元小课包｜长江黄河去旅行", ["顺着黄河认识不同河段", "沿着长江看看自然生态", "听懂两条母亲河的故事"]),
+    "国宝动物": ("🐼 0.1元小课包｜认识国宝动物", ["走进森林、高原、江河和湿地", "认识大熊猫、雪豹、朱鹮等国宝动物", "发现它们各自的生活本领"]),
+}
+
+def generate_local_theme_content(theme, push_date, occurrence=0):
+    """基于已审核课程素材生成本地文案，不调用外部审核或生成服务。"""
+    title, points = LOCAL_THEME_COPY[theme]
+    if theme == "丝绸之路" and push_date <= date(2026, 9, 3):
+        title = title.replace("0.1元小课包｜", "0.1元小课包上新｜")
+    # 每次轮转卖点顺序，避免同一主题连续展示完全相同的文案结构。
+    shift = occurrence % len(points)
+    return title, points[shift:] + points[:shift]
 
 def fact_check_xiaoke(theme, title_line, selling_points, max_retries=2):
     """用glm-4-plus审核小课包文案是否与真实课程素材一致"""
@@ -433,7 +471,7 @@ def generate_channel_content(theme, title, selling_points, links, channel):
         '钟表': '🕰️', '故宫': '🏯'
     }
     emoji = theme_emojis.get(theme, '🎓')
-    title_line = f"{emoji} 0.1元小课包上新｜{title}"
+    title_line = f"{emoji} 0.1元小课包｜{title}"
 
     # 2. 链接1
     link1 = links['link1']
@@ -452,7 +490,7 @@ def generate_channel_content(theme, title, selling_points, links, channel):
 
     return content
 
-def generate_ai_content_for_baike_xiaoke(start_date=None, days=7):
+def generate_ai_content_for_baike_xiaoke(start_date=None, days=7, theme_schedule=None, local_only=False):
     """使用AI生成百科小课包推送文案（支持指定起始日期和天数）
 
     Args:
@@ -501,15 +539,25 @@ def generate_ai_content_for_baike_xiaoke(start_date=None, days=7):
     start_pos = progress.get('小课包位置', 0) % total_themes
     last_theme = progress.get('小课包上次末尾主题', '')
 
-    # 检查新一批开头是否和上一批末尾重复，如果重复则跳过一个
-    if all_themes[start_pos] == last_theme:
-        print(f"⚠️  位置{start_pos}({all_themes[start_pos]})与上批末尾重复，跳到下一个")
-        start_pos = (start_pos + 1) % total_themes
+    if theme_schedule is not None:
+        if len(theme_schedule) != days:
+            raise ValueError(f"指定主题排期应有{days}天，实际为{len(theme_schedule)}天")
+        unknown_themes = [theme for theme in theme_schedule if theme not in link_map]
+        if unknown_themes:
+            raise ValueError(f"指定主题缺少链接配置: {', '.join(sorted(set(unknown_themes)))}")
+        week_themes = list(theme_schedule)
+        start_pos = all_themes.index(week_themes[0])
+        print("✓ 使用指定主题排期")
+    else:
+        # 检查新一批开头是否和上一批末尾重复，如果重复则跳过一个
+        if all_themes[start_pos] == last_theme:
+            print(f"⚠️  位置{start_pos}({all_themes[start_pos]})与上批末尾重复，跳到下一个")
+            start_pos = (start_pos + 1) % total_themes
 
-    week_themes = []
-    for i in range(days):
-        idx = (start_pos + i) % total_themes
-        week_themes.append(all_themes[idx])
+        week_themes = []
+        for i in range(days):
+            idx = (start_pos + i) % total_themes
+            week_themes.append(all_themes[idx])
 
     # 计算日期列表
     if start_date is None:
@@ -537,23 +585,29 @@ def generate_ai_content_for_baike_xiaoke(start_date=None, days=7):
         used_titles = theme_hist.get('titles', []) + general_hist.get('titles', [])
         used_selling = theme_hist.get('selling_points', []) + general_hist.get('selling_points', [])
 
-        # AI生成可变内容 + 素材事实审核
-        title_line, selling_points = None, None
-        for gen_attempt in range(3):
-            _title, _sp = generate_theme_content(theme, push_date, used_titles=used_titles, used_selling_points=used_selling)
-            if not _title or not _sp:
-                continue
-            passed, reason = fact_check_xiaoke(theme, _title, _sp)
-            if passed:
-                title_line, selling_points = _title, _sp
-                if gen_attempt > 0:
-                    print(f"  ✓ 第{gen_attempt+1}次生成通过素材审核")
+        if local_only:
+            # 主题第几次出现，用于轮换已审核卖点的展示顺序。
+            occurrence = week_themes[:day_idx].count(theme)
+            title_line, selling_points = generate_local_theme_content(theme, push_date, occurrence)
+            print("  ✓ 使用本地课程素材文案")
+        else:
+            # AI生成可变内容 + 素材事实审核
+            title_line, selling_points = None, None
+            for gen_attempt in range(3):
+                _title, _sp = generate_theme_content(theme, push_date, used_titles=used_titles, used_selling_points=used_selling)
+                if not _title or not _sp:
+                    continue
+                passed, reason = fact_check_xiaoke(theme, _title, _sp)
+                if passed:
+                    title_line, selling_points = _title, _sp
+                    if gen_attempt > 0:
+                        print(f"  ✓ 第{gen_attempt+1}次生成通过素材审核")
+                    else:
+                        print(f"  ✓ 素材审核通过")
+                    break
                 else:
-                    print(f"  ✓ 素材审核通过")
-                break
-            else:
-                print(f"  ✗ 素材审核未通过(第{gen_attempt+1}次): {reason}")
-                time.sleep(1)
+                    print(f"  ✗ 素材审核未通过(第{gen_attempt+1}次): {reason}")
+                    time.sleep(1)
 
         if title_line and selling_points:
             # 记录到历史
@@ -566,7 +620,11 @@ def generate_ai_content_for_baike_xiaoke(start_date=None, days=7):
                     xiaoke_history[theme]['selling_points'].append(sp)
 
             selling_lines = format_selling_points(selling_points)
-            selling_lines_decorated, has_decoration = add_decoration_randomly(selling_lines)
+            if local_only:
+                # 本地事实文案固定展示三条卖点，避免旧装饰框样式截断内容。
+                selling_lines_decorated, has_decoration = selling_lines, False
+            else:
+                selling_lines_decorated, has_decoration = add_decoration_randomly(selling_lines)
             selling_text = '\n'.join(selling_lines_decorated)
 
             fixed_text = "🧧另享40+主题，400集3D动画，59元拥有："
@@ -590,10 +648,11 @@ def generate_ai_content_for_baike_xiaoke(start_date=None, days=7):
             '朋友圈': pyq
         })
 
-        time.sleep(1)
+        if not local_only:
+            time.sleep(1)
 
     # 更新进度：记录下次起始位置和本批末尾主题（用于防重复）
-    progress['小课包位置'] = (start_pos + days) % total_themes
+    progress['小课包位置'] = (all_themes.index(week_themes[-1]) + 1) % total_themes
     progress['小课包上次末尾主题'] = week_themes[-1]
     save_progress(progress)
     print(f"\n✓ 进度已更新: 下次从位置{progress['小课包位置']}({all_themes[progress['小课包位置']]})开始")
